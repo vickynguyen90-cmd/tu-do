@@ -68,6 +68,25 @@
     return { id: pick.look.id, ids: pick.items.map(i => i.id), note: pick.look.note };
   }
 
-  const api = { LOOKS, pickLook };
+  // Món chưa nằm trong bộ nào (thường là đồ mới): khoảng 1 trên 3 lần gợi ý thì tự ghép quanh nó.
+  const MAIN = ['top', 'bottom', 'coat', 'shoes', 'bag'];
+  function tryNew(looks, items, log, ctx, today, opts = {}) {
+    if (!['free', 'smart'].includes(ctx.dresscode) || ctx.style === 'layer') return null;
+    const rand = opts.random || Math.random;
+    if (rand() >= 1 / 3) return null;
+    const rejected = opts.rejected || new Set(), worn = R.lastWornMap(log);
+    const styled = new Set(looks.filter(l => !rejected.has(l.id)).flatMap(l => l.ids));
+    const list = items.filter(i => MAIN.includes(i.cat) && i.photo && !styled.has(i.id)
+      && (!(i.occasions || []).length || i.occasions.includes(ctx.occasion)) && R.restLeft(i, worn, today) === 0);
+    for (let n = 0; n < 5 && list.length; n++) {
+      const must = list.splice(Math.floor(rand() * list.length), 1)[0];
+      const r = R.suggest(items, log, ctx, today, { must, seen: opts.seen, random: opts.random });
+      // Ghép ra bộ thiếu món hoặc phạm quy tắc thì bỏ, thử món khác.
+      if (r.items.includes(must) && !r.missing.length && !R.ruleWarnings(r.items, ctx).length) return { ids: r.items.map(i => i.id), newId: must.id };
+    }
+    return null;
+  }
+
+  const api = { LOOKS, pickLook, tryNew };
   if (typeof module !== 'undefined') module.exports = api; else root.Looks = api;
 })(this);

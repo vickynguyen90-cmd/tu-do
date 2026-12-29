@@ -71,7 +71,8 @@
     const items = o.ids.map(byId).filter(Boolean);
     const onePiece = items.some(i => i.onePiece);
     const slots = Object.keys(R.CATS).filter(c => !(c === 'top' && onePiece && !items.some(i => i.cat === 'top')));
-    h += `<h2>${o.look ? 'Bộ phối sẵn' : 'Bộ app tự ghép'} (chạm vào món để đổi)</h2>`;
+    h += `<h2>${o.look ? 'Bộ phối sẵn' : o.newId ? 'Phối thử món mới' : 'Bộ app tự ghép'} (chạm vào món để đổi)</h2>`;
+    if (o.newId && byId(o.newId)) h += `<p class="note">Quanh món: ${esc(byId(o.newId).name || R.CATS[byId(o.newId).cat])}. Ưng thì bấm Lưu bộ.</p>`;
     if (o.missing.length) h += `<p class="warn">Không còn món hợp lệ: ${o.missing.map(c => R.CATS[c].toLowerCase()).join(', ')}. Chạm ô trống để tự chọn, kể cả đồ đang nghỉ.</p>`;
     if (state.must && items.some(i => i.id === state.must)) h += `<p class="note">Đang phối quanh: ${esc(byId(state.must).name || R.CATS[byId(state.must).cat])}</p>`;
     if (!o.look) h += R.ruleWarnings(items, state.ctx).map(w => `<p class="warn">${w}</p>`).join('');
@@ -153,8 +154,11 @@
   function suggest() {
     // Ưu tiên bộ phối sẵn và bộ bạn đã lưu; không có bộ hợp mới để app tự ghép.
     const mine = data.saved.map(s => ({ id: 's' + s.id, occ: [s.ctx?.occasion], ids: s.itemIds, note: '' }));
-    const found = L.pickLook(L.LOOKS.concat(mine), data.items, data.log, state.ctx, today(), { seen: state.seenLooks, rejected: readRejected(), must: byId(state.must) });
-    if (found) state.outfit = { ids: found.ids, missing: [], look: found.id, note: found.note };
+    const all = L.LOOKS.concat(mine), rejected = readRejected();
+    const fresh = state.must ? null : L.tryNew(all, data.items, data.log, state.ctx, today(), { rejected, seen: state.seen });
+    const found = fresh ? null : L.pickLook(all, data.items, data.log, state.ctx, today(), { seen: state.seenLooks, rejected, must: byId(state.must) });
+    if (fresh) state.outfit = { ids: fresh.ids, missing: [], newId: fresh.newId };
+    else if (found) state.outfit = { ids: found.ids, missing: [], look: found.id, note: found.note };
     else {
       const r = R.suggest(data.items, data.log, state.ctx, today(), { seen: state.seen, must: byId(state.must) });
       state.outfit = { ids: r.items.map(i => i.id), missing: r.missing };
