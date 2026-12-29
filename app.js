@@ -119,7 +119,10 @@
         <button class="danger" data-act="del-log" data-id="${esc(e.id)}">Bỏ</button></div>`).join('') || '<p class="note">Chưa có.</p>'}
       <h2>Sao lưu</h2><p class="note">Đồ và ảnh chỉ nằm trên máy này. Thỉnh thoảng lưu một file vào iCloud để không bị mất.</p>
       <div class="row"><button data-act="export">Sao lưu ra file</button><button data-act="import">Khôi phục từ file</button></div>
-      <input type="file" id="restore" accept="application/json,.json" hidden>`;
+      <input type="file" id="restore" accept="application/json,.json" hidden>
+      <div class="row"><button data-act="merge">Nhập thêm đồ</button></div>
+      <p class="note">Chỉ cộng món mới từ file, không xoá hay ghi đè món đang có.</p>
+      <input type="file" id="merge" accept="application/json,.json" hidden>`;
   }
 
   // ---------- Gợi ý ----------
@@ -355,6 +358,7 @@
         }
         case 'export': await exportData(); break;
         case 'import': $('#restore').click(); break;
+        case 'merge': $('#merge').click(); break;
         case 'do-restore':
           await DB.replaceAll(pendingRestore); DB.STORES.forEach(s => data[s] = pendingRestore[s]);
           state.outfit = null; sheet.close(); render(); toast('Đã khôi phục'); break;
@@ -388,6 +392,16 @@
           toast('Đã thêm màu ' + cdraft.shades.length);
         });
         drawCosForm();
+      } else if (t.id === 'merge') {
+        const incoming = parseBackup(await file.text());
+        const merged = {}, added = {};
+        for (const s of DB.STORES) {
+          const have = new Set(data[s].map(v => v.id));
+          const fresh = incoming[s].filter(v => !have.has(v.id) && have.add(v.id));
+          merged[s] = data[s].concat(fresh); added[s] = fresh.length;
+        }
+        await DB.replaceAll(merged); DB.STORES.forEach(s => data[s] = merged[s]);
+        render(); toast(`Đã thêm ${added.items} món đồ, ${added.cosmetics} mỹ phẩm`);
       } else if (t.id === 'restore') {
         pendingRestore = parseBackup(await file.text());
         openSheet('Khôi phục', `<p>File có ${pendingRestore.items.length} món đồ và ${pendingRestore.cosmetics.length} mỹ phẩm.</p>
