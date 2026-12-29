@@ -48,3 +48,6 @@ canvas{max-width:100%;border-radius:12px;display:block;margin:8px auto;touch-act
 .p-bag{left:74%;top:34%;width:25%;height:30%}
 .p-shoes{left:74%;top:70%;width:25%;height:27%}
 .p-top img{object-position:bottom}.p-bottom img{object-position:top}
+.p-over{left:1%;top:51%;width:26%;height:21%}
+.p-coat{height:46%}.p-socks{top:75%}
+.p-acc{top:2%;height:17%}.p-acc2{left:75%;top:19%;width:23%;height:16%}.p-bag{top:37%;height:29%}

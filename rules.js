@@ -51,6 +51,55 @@
     return true;
   }
 
+  // Món nhập từ trước chưa có cờ thì nhận theo tên.
+  const isShorts = i => i.cat === 'bottom' && (i.shorts ?? /(^|\s)(shorts?|quần đùi|quần soóc)(\s|$)/i.test(i.name || ''));
+  const isStraps = i => (i.cat === 'top' || !!i.onePiece) && (i.straps ?? /(hai|2) dây/i.test(i.name || ''));
+
+  const STYLES = { basic: 'Cơ bản', layer: 'Phá cách, nhiều lớp' };
+  const named = (i, re) => re.test(i.name || '');
+  // Phom, chất vải, hoạ tiết: lấy theo lựa chọn của người dùng, chưa chọn thì đoán theo tên.
+  const fitOf = i => i.fit ?? (named(i, /rộng|hoodie|tầng|blazer|khoác gió|khoác jean|túi hộp/i) ? 'loose' : named(i, /ba lỗ|hai dây|bút chì|ôm|croptop/i) ? 'fitted' : 'regular');
+  const drapeOf = i => i.drape ?? (named(i, /rũ|rủ|lụa|voan|tầng/i) ? 'flowy' : named(i, /đứng|blazer|jean|tây/i) ? 'stiff' : 'soft');
+  const isPatterned = i => ['top', 'bottom', 'coat'].includes(i.cat) && (i.pattern ?? (i.color === 'multi' || named(i, /(^|\s)(in|hoa|sọc|kẻ|mickey|donald|chữ|xí ngầu)(\s|$)/i)));
+  const shoeBlocked = (i, occasion) => i.cat === 'shoes' && ((['work', 'party'].includes(occasion) && named(i, /chạy bộ|giày lỗ/i)) || (occasion === 'travel' && named(i, /cao gót|hở gót/i)));
+  const colorCount = items => new Set(items.filter(i => i.cat !== 'socks').map(i => i.color)).size;
+  const harmonious = items => colorCount(items) <= 3 && items.filter(isPatterned).length <= 1;
+  const accKind = i => named(i, /thắt lưng/i) ? 'belt' : named(i, /nón|mũ/i) ? 'hat' : 'other';
+
+  // Gợi ý cách mặc cho bộ đang chọn.
+  function styleNotes(items, ctx) {
+    const tops = items.filter(i => i.cat === 'top'), top = tops[0], over = tops[1];
+    const bottom = items.find(i => i.cat === 'bottom'), coat = items.find(i => i.cat === 'coat');
+    const shoes = items.find(i => i.cat === 'shoes'), belt = items.find(i => i.cat === 'acc' && accKind(i) === 'belt');
+    const notes = [];
+    if (bottom?.onePiece) notes.push(belt ? 'Thắt lưng ngang eo nhỏ nhất để đầm có dáng.' : 'Để đầm suông tự nhiên, nhấn bằng túi và giày.');
+    else if (top && bottom) {
+      if (named(top, /hoodie/i)) notes.push('Để hoodie buông, kéo tay áo lên một chút cho đỡ nặng.');
+      else if (named(top, /sơ mi/i)) notes.push(drapeOf(top) === 'flowy' ? 'Sơ vin hờ rồi kéo nhẹ cho vải chùng tự nhiên, mở 2 nút trên.' : 'Sơ vin gọn cả vạt, xắn tay tới khuỷu, mở 1 nút trên.');
+      else if (fitOf(top) === 'fitted') notes.push('Bỏ áo vào trong cạp để khoe eo.');
+      else if (fitOf(bottom) === 'loose') notes.push('Sơ vin gọn để phần dưới rộng không nuốt dáng.');
+      else notes.push('Sơ vin một góc trước, phần sau để buông.');
+    }
+    if (over) notes.push(named(over, /sơ mi/i) ? 'Sơ mi mở hết nút, khoác ngoài áo trong, xắn tay.' : 'Mặc hai lớp áo: để lớp trong lộ ra ở cổ hoặc gấu.');
+    if (belt && !bottom?.onePiece) notes.push('Đeo thắt lưng lộ ra để chia eo, chân trông dài hơn.');
+    if (coat) notes.push(named(coat, /blazer/i) ? (targetLevel(ctx) >= 3 ? 'Blazer khoác hờ trên vai cho sang.' : 'Đẩy tay blazer lên, để mở không cài.')
+      : named(coat, /cardigan/i) ? 'Cài một nút giữa hoặc buộc hờ cardigan lên vai.' : 'Để khoác mở hoặc kéo khoá nửa, lộ lớp áo trong.');
+    if (shoes && items.some(i => i.cat === 'socks')) notes.push('Kéo vớ lên cho lộ cổ vớ, lặp lại một màu trên người càng hay.');
+    if (shoes && named(shoes, /cao gót|hở gót/i) && bottom && fitOf(bottom) === 'loose') notes.push('Ống hoặc tà dài vừa chạm mu giày.');
+    return notes;
+  }
+
+  // Quy tắc riêng bị phạm, dùng để nhắc khi tự chọn món.
+  function ruleWarnings(items, ctx) {
+    const out = [];
+    if (ctx.occasion === 'work' && items.some(isShorts)) out.push('Đi làm thì không mặc quần đùi.');
+    if (items.some(isStraps) && !items.some(i => i.cat === 'coat')) out.push('Áo hai dây phải có áo khoác.');
+    if (items.some(i => shoeBlocked(i, ctx.occasion))) out.push('Đôi giày này không hợp dịp đã chọn.');
+    if (items.filter(isPatterned).length > 1) out.push('Đang có hơn một món hoạ tiết.');
+    if (colorCount(items) > 3) out.push('Bộ này hơn 3 màu.');
+    return out;
+  }
+
   function colorScore(items) {
     const accents = items.map(i => i.color).filter(c => COLORS[c] && COLORS[c][2] !== 'neutral');
     const unique = [...new Set(accents)];
@@ -97,7 +146,10 @@
       return list;
     };
 
-    const bottoms = of('bottom'), tops = of('top'), shoes = of('shoes');
+    // Đi làm không quần đùi; không có áo khoác nào mặc được thì không gợi ý hai dây.
+    const hasCoat = of('coat').length > 0;
+    const bottoms = of('bottom').filter(b => !(ctx.occasion === 'work' && isShorts(b)) && (hasCoat || !isStraps(b)));
+    const tops = of('top').filter(t => hasCoat || !isStraps(t)), shoes = of('shoes').filter(s => !shoeBlocked(s, ctx.occasion));
     const missing = [];
     const onePieces = bottoms.filter(b => b.onePiece);
     const separates = bottoms.filter(b => !b.onePiece);
@@ -115,7 +167,9 @@
       for (const sh of shoeList) {
         const items = sh ? base.concat(sh) : base;
         if (!items.length) continue;
-        combos.push({ items, score: outfitScore(items, ctx) + rand() * 0.5 });
+        const [b, t] = base;
+        const bulky = t && fitOf(b) === 'loose' && fitOf(t) === 'loose' ? 4 : 0;
+        combos.push({ items, score: outfitScore(items, ctx) - bulky - (harmonious(items) ? 0 : 20) + rand() * 0.5 });
       }
     }
     if (!combos.length) return { items: [], key: '', missing };
@@ -129,18 +183,30 @@
     const items = pick.items.slice();
     seen.add(keyOf(pick));
 
-    const best = cat => {
-      const list = of(cat).map(i => ({ i, s: outfitScore(items.concat(i), ctx) + rand() * 1.5 }));
+    // Món bắt buộc thì vẫn lấy dù phá quy tắc màu; món thêm cho đẹp thì bỏ qua.
+    const best = (cat, required, filter = () => true) => {
+      const free = of(cat).filter(i => !items.includes(i) && filter(i));
+      let pool = free.filter(i => harmonious(items.concat(i)));
+      if (!pool.length && required) pool = free;
+      const list = pool.map(i => ({ i, s: outfitScore(items.concat(i), ctx) + rand() * 1.5 }));
       list.sort((a, b) => b.s - a.s);
       return list.length ? list[0].i : null;
     };
-    const add = cat => { const i = best(cat); if (i) items.push(i); else missing.push(cat); };
-    if (needsCoat(ctx)) add('coat');
-    if (items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
-    for (const cat of ['bag', 'acc']) {
-      if (cat === 'bag' && ctx.occasion === 'home') continue;
-      const i = best(cat); if (i) items.push(i);
+    const add = cat => { const i = best(cat, true); if (i) items.push(i); else missing.push(cat); };
+    const layering = ctx.style === 'layer';
+    const top = items.find(i => i.cat === 'top');
+    let over = null;
+    if (layering && ctx.place !== 'hot' && top && !named(top, /sơ mi|hoodie/i)) {
+      over = best('top', false, i => named(i, /sơ mi/i));
+      if (over) items.push(over);
     }
+    if (needsCoat(ctx) || items.some(isStraps)) add('coat');
+    else if (layering && !over && ctx.place !== 'hot') { const c = best('coat'); if (c) items.push(c); }
+    if (items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
+    if (ctx.occasion !== 'home') { const bag = best('bag'); if (bag) items.push(bag); }
+    const beltOk = i => accKind(i) !== 'belt' || !items.some(b => b.cat === 'bottom' && named(b, /túi hộp/i));
+    const acc = best('acc', false, beltOk); if (acc) items.push(acc);
+    if (layering && acc) { const more = best('acc', false, i => beltOk(i) && accKind(i) !== accKind(acc)); if (more) items.push(more); }
     return { items, key: keyOf(pick), missing };
   }
 
@@ -208,6 +274,6 @@
     return { tone, level, picks: out };
   }
 
-  const api = { CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore };
+  const api = { CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, fitOf, drapeOf, isPatterned, styleNotes };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

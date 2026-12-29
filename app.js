@@ -6,7 +6,7 @@
   const data = { items: [], cosmetics: [], log: [], saved: [] };
   const state = {
     tab: 'today', filter: 'all', cfilter: 'lip',
-    ctx: Object.assign({ occasion: 'work', place: 'mild', dresscode: 'free' }, readCtx()),
+    ctx: Object.assign({ occasion: 'work', place: 'mild', dresscode: 'free', style: 'basic' }, readCtx()),
     outfit: null, makeup: null, seen: new Set(),
   };
 
@@ -61,6 +61,7 @@
       <h2>Dịp</h2>${chips(R.OCCASIONS, state.ctx.occasion, 'occasion')}
       <h2>Ở đâu, thời tiết</h2>${chips(R.PLACES, state.ctx.place, 'place')}
       <h2>Dresscode</h2>${chips(R.DRESSCODES, state.ctx.dresscode, 'dresscode')}
+      <h2>Kiểu phối</h2>${chips(R.STYLES, state.ctx.style, 'style')}
       <div class="row"><button class="primary" data-act="suggest">Gợi ý cho tui</button></div>`;
     if (!data.items.length) return h + `<p class="note">Tủ còn trống. Qua mục Tủ đồ để thêm vài món: ít nhất một áo, một quần hoặc váy và một đôi giày.</p>`;
     const o = state.outfit;
@@ -70,8 +71,11 @@
     const slots = Object.keys(R.CATS).filter(c => !(c === 'top' && onePiece && !items.some(i => i.cat === 'top')));
     h += `<h2>Bộ gợi ý (chạm vào món để đổi)</h2>`;
     if (o.missing.length) h += `<p class="warn">Không còn món hợp lệ: ${o.missing.map(c => R.CATS[c].toLowerCase()).join(', ')}. Chạm ô trống để tự chọn, kể cả đồ đang nghỉ.</p>`;
+    h += R.ruleWarnings(items, state.ctx).map(w => `<p class="warn">${w}</p>`).join('');
     h += board(items, onePiece);
     h += `<div class="chips">${slots.map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">${items.some(i => i.cat === cat) ? 'Đổi' : '+'} ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
+    const notes = R.styleNotes(items, state.ctx);
+    if (notes.length) h += `<h2>Mặc sao cho đẹp</h2>${notes.map(n => `<div class="line">${esc(n)}</div>`).join('')}`;
     h += `<h2>Make up đi kèm</h2>`;
     const picks = state.makeup?.picks || [];
     h += picks.length ? picks.map(p => `<div class="line">${p.shades.map(s => dot(s.hex)).join('')}<span><b>${R.COSMETICS[p.type]}</b> ${esc(p.name)}
@@ -83,9 +87,12 @@
 
   // Bày cả bộ lên một bảng trắng như trang tạp chí; chạm vào món để đổi.
   function board(items, onePiece) {
+    const seen = {};
     return `<div class="board${onePiece ? ' one' : ''}">${items.map(it => {
+      const second = seen[it.cat]; seen[it.cat] = true;
+      const slot = !second ? it.cat : it.cat === 'top' ? 'over' : it.cat + '2';
       const img = safeImg(it.photo), name = esc(it.name || R.CATS[it.cat]);
-      return `<button type="button" class="piece p-${it.cat}" data-act="swap" data-id="${esc(it.id)}" aria-label="Đổi ${name}">
+      return `<button type="button" class="piece p-${slot}" data-act="swap" data-id="${esc(it.id)}" aria-label="Đổi ${name}">
         ${img ? `<img src="${img}" alt="">` : `${dot(R.COLORS[it.color]?.[1])}<small>${name}</small>`}</button>`;
     }).join('')}</div>`;
   }
@@ -159,10 +166,12 @@
       <div class="row"><button data-act="unpick" data-v="${cat}">Không dùng ${R.CATS[cat].toLowerCase()}</button></div>`);
   }
   function setSlot(cat, item) {
-    let ids = state.outfit.ids.filter(id => byId(id) && byId(id).cat !== cat);
+    // Đổi một món đang có hai lớp thì chỉ thay đúng lớp đó.
+    let ids = state.outfit.ids.filter(id => byId(id) && (state.swapId && item ? id !== state.swapId && id !== item.id : byId(id).cat !== cat));
     if (item?.onePiece) ids = ids.filter(id => byId(id).cat !== 'top');
     if (item?.cat === 'top') ids = ids.filter(id => !byId(id).onePiece);
-    if (item) ids.push(item.id);
+    // Thay đúng vị trí cũ để lớp trong, lớp ngoài không bị đảo.
+    if (item) { const at = state.swapId ? state.outfit.ids.indexOf(state.swapId) : -1; ids.splice(at < 0 ? ids.length : Math.min(at, ids.length), 0, item.id); }
     state.outfit = { ids, missing: state.outfit.missing.filter(c => c !== cat) };
     mix(false); sheet.close(); render();
   }
@@ -215,10 +224,14 @@
     openSheet(d.isNew ? 'Thêm món' : 'Sửa món', `
       <label class="photo">${img ? `<img src="${img}" alt="Ảnh món đồ">` : 'Chụp hoặc chọn ảnh'}<input type="file" id="photo" accept="image/*" hidden></label>
       <h2>Loại</h2>${chips(R.CATS, d.cat, 'f-cat')}
-      ${d.cat === 'bottom' ? `<h2>Kiểu</h2>${chips({ no: 'Quần/chân váy', yes: 'Váy liền, jumpsuit' }, d.onePiece ? 'yes' : 'no', 'f-one')}` : ''}
+      ${d.cat === 'bottom' ? `<h2>Kiểu</h2>${chips({ long: 'Quần dài/chân váy', shorts: 'Quần đùi, short', one: 'Váy liền, jumpsuit' }, d.onePiece ? 'one' : R.isShorts(d) ? 'shorts' : 'long', 'f-kind')}` : ''}
+      ${d.cat === 'top' || (d.cat === 'bottom' && d.onePiece) ? `<h2>Hai dây</h2>${chips({ no: 'Không', yes: 'Có, cần áo khoác' }, R.isStraps(d) ? 'yes' : 'no', 'f-straps')}` : ''}
       ${d.cat === 'shoes' ? `<h2>Mang vớ</h2>${chips({ no: 'Không cần', yes: 'Cần vớ' }, d.needsSocks ? 'yes' : 'no', 'f-socks')}` : ''}
       <h2>Màu chính</h2>${chips(Object.fromEntries(Object.entries(R.COLORS).map(([k, v]) => [k, v[0]])), d.color, 'f-color', k => dot(R.COLORS[k][1]))}
       <h2>Tông</h2>${chips({ no: 'Thường', yes: 'Pastel' }, d.pastel ? 'yes' : 'no', 'f-pastel')}
+      ${['top', 'bottom', 'coat'].includes(d.cat) ? `<h2>Phom</h2>${chips({ fitted: 'Ôm gọn', regular: 'Vừa', loose: 'Rộng' }, R.fitOf(d), 'f-fit')}
+      <h2>Chất vải</h2>${chips({ flowy: 'Rủ', soft: 'Thường', stiff: 'Đứng form' }, R.drapeOf(d), 'f-drape')}
+      <h2>Hoạ tiết</h2>${chips({ no: 'Trơn', yes: 'Có in, hoa, kẻ' }, R.isPatterned(d) ? 'yes' : 'no', 'f-pattern')}` : ''}
       <h2>Độ trang trọng</h2>${chips({ 1: 'Thoải mái', 2: 'Lịch sự', 3: 'Sang' }, String(d.formality), 'f-formality')}
       <h2>Hợp dịp (bỏ trống = dịp nào cũng được)</h2>${chips(R.OCCASIONS, d.occasions, 'f-occ')}
       <h2>Tên gọi (không bắt buộc)</h2><input type="text" id="name" maxlength="60" value="${esc(d.name)}" placeholder="Ví dụ: sơ mi trắng tay dài">
@@ -285,7 +298,7 @@
     const { act, v, id } = btn.dataset;
     try {
       switch (act) {
-        case 'occasion': case 'place': case 'dresscode':
+        case 'occasion': case 'place': case 'dresscode': case 'style':
           state.ctx[act] = v; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); break;
         case 'suggest': suggest(); render(); break;
         case 'remix': mix(true); render(); break;
@@ -295,8 +308,8 @@
           if (data.saved.some(x => x.itemIds.slice().sort().join() === s.itemIds.slice().sort().join())) return toast('Bộ này lưu rồi');
           await DB.put('saved', s); data.saved.push(s); toast('Đã lưu bộ'); break;
         }
-        case 'swap': pick(byId(id).cat); break;
-        case 'pick': pick(v); break;
+        case 'swap': pick(byId(id).cat); state.swapId = id; break;
+        case 'pick': pick(v); state.swapId = null; break;
         case 'choose': setSlot(byId(id).cat, byId(id)); break;
         case 'unpick': setSlot(v, null); break;
         case 'filter': state.filter = v; render(); break;
@@ -305,7 +318,11 @@
         case 'add-item': itemForm(); break;
         case 'edit-item': itemForm(byId(id)); break;
         case 'f-cat': draft.cat = v; drawItemForm(); break;
-        case 'f-one': draft.onePiece = v === 'yes'; drawItemForm(); break;
+        case 'f-kind': draft.onePiece = v === 'one'; draft.shorts = v === 'shorts'; drawItemForm(); break;
+        case 'f-fit': draft.fit = v; drawItemForm(); break;
+        case 'f-drape': draft.drape = v; drawItemForm(); break;
+        case 'f-pattern': draft.pattern = v === 'yes'; drawItemForm(); break;
+        case 'f-straps': draft.straps = v === 'yes'; drawItemForm(); break;
         case 'f-socks': draft.needsSocks = v === 'yes'; drawItemForm(); break;
         case 'f-color': draft.color = v; drawItemForm(); break;
         case 'f-pastel': draft.pastel = v === 'yes'; drawItemForm(); break;
