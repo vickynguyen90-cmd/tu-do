@@ -103,6 +103,7 @@
     if (items.some(i => shoeBlocked(i, ctx.occasion))) out.push('Đôi giày này không hợp dịp đã chọn.');
     if (items.filter(isPatterned).length > 1) out.push('Đang có hơn một món hoạ tiết.');
     if (items.some(i => hatBlocked(i, ctx.occasion))) out.push('Đi làm thì không đội nón.');
+    if (ctx.dresscode !== 'black' && allDark(items)) out.push('Cả bộ đang tối màu, thử đổi một món sáng hơn.');
     if (colorCount(items) > 3) out.push('Bộ này hơn 3 màu.');
     return out;
   }
@@ -132,6 +133,13 @@
     }
     return s;
   }
+
+  // Nguyên cây tối thì chìm, chỉ để vậy khi người dùng chọn Tông đen.
+  const isDark = i => ['black', 'navy'].includes(i.color) || (i.color === 'grey' && !/nhạt|sáng/i.test(i.name || ''));
+  const allDark = items => { const c = items.filter(i => ['top', 'bottom', 'coat'].includes(i.cat)); return c.length > 1 && c.every(isDark); };
+  // Áo có tay khoác thêm blazer thì nặng nề.
+  const isSleeveless = i => isStraps(i) || /sát nách|ba lỗ|không tay|tank|áo ống/i.test(i.name || '');
+  const isBlazer = i => i.cat === 'coat' && /blazer/i.test(i.name || '');
 
   function itemScore(item, ctx) {
     // Blazer mặc đi cà phê, mua sắm vẫn đẹp dù món đó chỉ gắn dịp đi làm.
@@ -203,13 +211,15 @@
         if (!items.length) continue;
         const [b, t] = base;
         const bulky = t && fitOf(b) === 'loose' && fitOf(t) === 'loose' ? 4 : 0;
-        combos.push({ items, score: outfitScore(items, ctx) + fresh(items) - bulky - (harmonious(items) ? 0 : 20) + rand() * 0.5 });
+        combos.push({ items, score: outfitScore(items, ctx) + fresh(items) - bulky - (harmonious(items) ? 0 : 20) - (ctx.dresscode !== 'black' && allDark(base) ? 20 : 0) + rand() * 0.5 });
       }
     }
     if (!combos.length) return { items: [], key: '', missing };
     combos.sort((a, b) => b.score - a.score);
     const keyOf = c => c.items.map(i => i.id).sort().join('|');
-    const good = combos.filter(c => c.score >= combos[0].score - 3);
+    // Mỗi áo hoặc đầm chỉ góp 2 bộ, để một món điểm cao không chiếm hết lượt gợi ý.
+    const count = {};
+    const good = combos.filter(c => c.score >= combos[0].score - 4).filter(c => { const k = (c.items.find(i => i.cat === 'top') || c.items[0]).id; return (count[k] = (count[k] || 0) + 1) <= 2; });
     let pool = good.filter(c => !seen.has(keyOf(c)));
     if (!pool.length) pool = combos.filter(c => !seen.has(keyOf(c))).slice(0, 5);
     if (!pool.length) { seen.clear(); pool = good; }
@@ -223,12 +233,22 @@
       const free = of(cat).filter(i => !items.includes(i) && filter(i));
       let pool = free.filter(i => harmonious(items.concat(i)));
       if (!pool.length && required) pool = free;
+      if (cat === 'coat' && ctx.dresscode !== 'black') { const light = pool.filter(i => !allDark(items.concat(i))); if (light.length) pool = light; }
       const list = pool.map(i => ({ i, s: outfitScore(items.concat(i), ctx) + fresh([i]) + rand() * 1.5 }));
       list.sort((a, b) => b.s - a.s);
       return list.length ? list[0].i : null;
     };
     const has = cat => items.some(i => i.cat === cat);
-    const add = cat => { if (has(cat)) return; const i = best(cat, true); if (i) items.push(i); else missing.push(cat); };
+    // Với áo có tay, blazer chỉ thỉnh thoảng mới ra; trời lạnh hoặc dresscode trang trọng thì vẫn khoác.
+    const sleeved = items.some(i => i.cat === 'top' && !isSleeveless(i));
+    const blazerOk = !sleeved || ctx.place === 'cold' || ctx.dresscode === 'formal' || rand() < 0.2;
+    const coatOk = i => i.cat !== 'coat' || blazerOk || !isBlazer(i);
+    const add = cat => {
+      if (has(cat)) return;
+      const i = best(cat, true, coatOk);
+      if (i) items.push(i);
+      else if (!(cat === 'coat' && of('coat').some(isBlazer) && !blazerOk)) missing.push(cat);
+    };
     const layering = ctx.style === 'layer';
     const top = items.find(i => i.cat === 'top');
     let over = null;
@@ -237,7 +257,7 @@
       if (over) items.push(over);
     }
     if (needsCoat(ctx) || items.some(isStraps)) add('coat');
-    else if (layering && !over && ctx.place !== 'hot' && !has('coat')) { const c = best('coat'); if (c) items.push(c); }
+    else if (layering && !over && ctx.place !== 'hot' && !has('coat')) { const c = best('coat', false, coatOk); if (c) items.push(c); }
     if (items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
     if (ctx.occasion !== 'home' && !has('bag')) { const bag = best('bag'); if (bag) items.push(bag); }
     const beltOk = i => !hatBlocked(i, ctx.occasion) && (accKind(i) !== 'belt' || !items.some(b => b.cat === 'bottom' && named(b, /túi hộp/i)));
