@@ -17,7 +17,7 @@
     multi: ['Nhiều màu', '#b9a7c9', 'multi'],
   };
 
-  const OCCASIONS = { work: 'Đi làm', cafe: 'Cà phê, dạo phố', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', home: 'Ở nhà' };
+  const OCCASIONS = { work: 'Đi làm', cafe: 'Cà phê, shopping', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', home: 'Ở nhà' };
   const PLACES = { mild: 'Bình thường', ac: 'Phòng máy lạnh', hot: 'Ngoài trời nóng', cold: 'Trời lạnh' };
   const DRESSCODES = { free: 'Không có', smart: 'Smart casual', formal: 'Trang trọng', black: 'Tông đen', white: 'Tông trắng', pastel: 'Pastel', red: 'Có màu đỏ' };
   const OCCASION_LEVEL = { work: 2, cafe: 1, party: 3, date: 2, travel: 1, home: 1 };
@@ -66,6 +66,8 @@
   const harmonious = items => colorCount(items) <= 3 && items.filter(isPatterned).length <= 1;
   const accKind = i => named(i, /thắt lưng/i) ? 'belt' : named(i, /nón|mũ/i) ? 'hat' : 'other';
 
+  const hatBlocked = (i, occasion) => occasion === 'work' && i.cat === 'acc' && accKind(i) === 'hat';
+
   // Gợi ý cách mặc cho bộ đang chọn.
   function styleNotes(items, ctx) {
     const tops = items.filter(i => i.cat === 'top'), top = tops[0], over = tops[1];
@@ -96,6 +98,7 @@
     if (items.some(isStraps) && !items.some(i => i.cat === 'coat')) out.push('Áo hai dây phải có áo khoác.');
     if (items.some(i => shoeBlocked(i, ctx.occasion))) out.push('Đôi giày này không hợp dịp đã chọn.');
     if (items.filter(isPatterned).length > 1) out.push('Đang có hơn một món hoạ tiết.');
+    if (items.some(i => hatBlocked(i, ctx.occasion))) out.push('Đi làm thì không đội nón.');
     if (colorCount(items) > 3) out.push('Bộ này hơn 3 màu.');
     return out;
   }
@@ -112,7 +115,23 @@
     return s;
   }
 
+  // Trung tính cũng có tông: be, nâu là ấm; đi với xám thì lệch. Áo khoác phải ăn màu với áo hoặc quần váy.
+  const EARTH = ['beige', 'brown'];
+  function toneScore(items) {
+    const clothes = items.filter(i => ['top', 'bottom', 'coat'].includes(i.cat));
+    let s = clothes.some(i => i.color === 'grey') && clothes.some(i => EARTH.includes(i.color)) ? -4 : 0;
+    const coat = clothes.find(i => i.cat === 'coat');
+    if (coat) {
+      const under = clothes.filter(i => i !== coat).map(i => i.color);
+      if (under.includes(coat.color) || ['black', 'white'].includes(coat.color)) s += 3;
+      else if (EARTH.includes(coat.color) && !under.some(c => EARTH.includes(c) || c === 'white')) s -= 4;
+    }
+    return s;
+  }
+
   function itemScore(item, ctx) {
+    // Blazer mặc đi cà phê, mua sắm vẫn đẹp dù món đó chỉ gắn dịp đi làm.
+    if (ctx.occasion === 'cafe' && ctx.dresscode === 'free' && /blazer/i.test(item.name || '')) return 2;
     let s = -2 * Math.abs((item.formality || 2) - targetLevel(ctx));
     const occ = item.occasions || [];
     if (occ.length) s += occ.includes(ctx.occasion) ? 2 : -2;
@@ -120,7 +139,7 @@
   }
 
   function outfitScore(items, ctx) {
-    let s = items.reduce((a, i) => a + itemScore(i, ctx), 0) / Math.max(1, items.length) * 3 + colorScore(items);
+    let s = items.reduce((a, i) => a + itemScore(i, ctx), 0) / Math.max(1, items.length) * 3 + colorScore(items) + toneScore(items);
     if (ctx.dresscode === 'red') s += items.some(i => i.color === 'red') ? 6 : 0;
     return s;
   }
@@ -204,7 +223,7 @@
     else if (layering && !over && ctx.place !== 'hot') { const c = best('coat'); if (c) items.push(c); }
     if (items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
     if (ctx.occasion !== 'home') { const bag = best('bag'); if (bag) items.push(bag); }
-    const beltOk = i => accKind(i) !== 'belt' || !items.some(b => b.cat === 'bottom' && named(b, /túi hộp/i));
+    const beltOk = i => !hatBlocked(i, ctx.occasion) && (accKind(i) !== 'belt' || !items.some(b => b.cat === 'bottom' && named(b, /túi hộp/i)));
     const acc = best('acc', false, beltOk); if (acc) items.push(acc);
     if (layering && acc) { const more = best('acc', false, i => beltOk(i) && accKind(i) !== accKind(acc)); if (more) items.push(more); }
     return { items, key: keyOf(pick), missing };
