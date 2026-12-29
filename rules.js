@@ -17,7 +17,7 @@
     multi: ['Nhiều màu', '#b9a7c9', 'multi'],
   };
 
-  const OCCASIONS = { work: 'Đi làm', cafe: 'Cà phê, shopping', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', home: 'Ở nhà' };
+  const OCCASIONS = { work: 'Đi làm', cafe: 'Cà phê, shopping', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch, đi biển', home: 'Ở nhà' };
   const PLACES = { mild: 'Bình thường', ac: 'Phòng máy lạnh', hot: 'Ngoài trời nóng', cold: 'Trời lạnh' };
   const DRESSCODES = { free: 'Không có', smart: 'Smart casual', formal: 'Trang trọng', black: 'Tông đen', white: 'Tông trắng', pastel: 'Pastel', red: 'Có màu đỏ' };
   const OCCASION_LEVEL = { work: 2, cafe: 1, party: 3, date: 2, travel: 1, home: 1 };
@@ -171,7 +171,8 @@
     const seen = opts.seen || new Set();
     const lastWorn = lastWornMap(log);
     const must = opts.must || null; // món người dùng muốn phối quanh, giữ kể cả khi đang nghỉ
-    const ready = allItems.filter(i => i === must || restLeft(i, lastWorn, today) === 0);
+    // Cardigan len kem chỉ mặc đi biển.
+    const ready = allItems.filter(i => i === must || (restLeft(i, lastWorn, today) === 0 && (ctx.occasion === 'travel' || !/cardigan len/i.test(i.name || ''))));
     // Món càng lâu chưa mặc càng được cộng điểm, tối đa 3.
     const fresh = items => 3 * items.reduce((a, i) => { const d = idleDays(i, lastWorn, today); return a + (d === null ? 1 : Math.min(d, FORGOTTEN_DAYS) / FORGOTTEN_DAYS); }, 0) / Math.max(1, items.length);
     const strict = ['black', 'white', 'pastel'].includes(ctx.dresscode);

@@ -1,13 +1,13 @@
 (function () {
   'use strict';
-  const R = window.Rules;
+  const R = window.Rules, L = window.Looks;
   const $ = (s, el = document) => el.querySelector(s);
   const view = $('#view'), sheet = $('#sheet');
   const data = { items: [], cosmetics: [], log: [], saved: [] };
   const state = {
     tab: 'today', filter: 'all', cfilter: 'lip',
     ctx: Object.assign({ occasion: 'work', place: 'mild', dresscode: 'free', style: 'basic' }, readCtx()),
-    outfit: null, makeup: null, seen: new Set(), must: null,
+    outfit: null, makeup: null, seen: new Set(), seenLooks: new Set(), must: null,
   };
 
   function readCtx() { try { return JSON.parse(localStorage.getItem('ctx')) || {}; } catch { return {}; } }
@@ -49,6 +49,8 @@
       <span>${esc(item.name || R.CATS[item.cat])}</span>${sub ?? restInfo(item)}</button>`;
   }
 
+  const readRejected = () => { try { return new Set(JSON.parse(localStorage.getItem('rejected')) || []); } catch { return new Set(); } };
+
   // ---------- Màn hình ----------
   function render() {
     document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', false));
@@ -69,13 +71,13 @@
     const items = o.ids.map(byId).filter(Boolean);
     const onePiece = items.some(i => i.onePiece);
     const slots = Object.keys(R.CATS).filter(c => !(c === 'top' && onePiece && !items.some(i => i.cat === 'top')));
-    h += `<h2>Bộ gợi ý (chạm vào món để đổi)</h2>`;
+    h += `<h2>${o.look ? 'Bộ phối sẵn' : 'Bộ app tự ghép'} (chạm vào món để đổi)</h2>`;
     if (o.missing.length) h += `<p class="warn">Không còn món hợp lệ: ${o.missing.map(c => R.CATS[c].toLowerCase()).join(', ')}. Chạm ô trống để tự chọn, kể cả đồ đang nghỉ.</p>`;
     if (state.must && items.some(i => i.id === state.must)) h += `<p class="note">Đang phối quanh: ${esc(byId(state.must).name || R.CATS[byId(state.must).cat])}</p>`;
-    h += R.ruleWarnings(items, state.ctx).map(w => `<p class="warn">${w}</p>`).join('');
+    if (!o.look) h += R.ruleWarnings(items, state.ctx).map(w => `<p class="warn">${w}</p>`).join('');
     h += board(items, onePiece);
     h += `<div class="chips">${slots.map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">${items.some(i => i.cat === cat) ? 'Đổi' : '+'} ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
-    const notes = R.styleNotes(items, state.ctx);
+    const notes = o.note ? [o.note] : R.styleNotes(items, state.ctx);
     if (notes.length) h += `<h2>Mặc sao cho đẹp</h2>${notes.map(n => `<div class="line">${esc(n)}</div>`).join('')}`;
     h += `<h2>Make up đi kèm</h2>`;
     const picks = state.makeup?.picks || [];
@@ -83,7 +85,8 @@
       <span class="note">${esc(p.shades.map(s => s.label).filter(Boolean).join(' + '))}</span></span></div>`).join('')
       : `<p class="note">Chưa có mỹ phẩm. Thêm ở mục Make up.</p>`;
     return h + `<div class="row"><button class="primary" data-act="wear">Mặc bộ này</button></div>
-      <div class="row"><button data-act="again">Đổi bộ khác</button><button data-act="remix">Đổi make up</button><button data-act="save">Lưu bộ</button></div>`;
+      <div class="row"><button data-act="again">Đổi bộ khác</button><button data-act="remix">Đổi make up</button><button data-act="save">Lưu bộ</button></div>
+      ${o.look?.startsWith('p') ? '<div class="row"><button class="danger" data-act="reject">Bộ này xấu, đừng gợi ý nữa</button></div>' : ''}`;
   }
 
   // Bày cả bộ lên một bảng trắng như trang tạp chí; chạm vào món để đổi.
@@ -135,6 +138,7 @@
     return `<h1>Đã lưu</h1>
       <h2>Bộ ưng ý</h2>${data.saved.map(s => `<div class="line"><span style="flex:1">${names(s.itemIds)}<br><span class="note">${esc(R.OCCASIONS[s.ctx?.occasion] || '')}</span></span>
         <button data-act="use-saved" data-id="${esc(s.id)}">Xem</button><button class="danger" data-act="del-saved" data-id="${esc(s.id)}">Xoá</button></div>`).join('') || '<p class="note">Chưa lưu bộ nào.</p>'}
+      ${readRejected().size ? `<div class="row"><button data-act="unreject">Hiện lại ${readRejected().size} bộ đã bỏ</button></div>` : ''}
       <h2>Đã mặc gần đây</h2>${log.map(e => `<div class="line"><span style="flex:1"><b>${viDate(e.date)}</b><br>${names(e.itemIds)}</span>
         <button class="danger" data-act="del-log" data-id="${esc(e.id)}">Bỏ</button></div>`).join('') || '<p class="note">Chưa có.</p>'}
       <h2>Sao lưu</h2><p class="note">Đồ và ảnh chỉ nằm trên máy này. Thỉnh thoảng lưu một file vào iCloud để không bị mất.</p>
@@ -147,8 +151,14 @@
 
   // ---------- Gợi ý ----------
   function suggest() {
-    const r = R.suggest(data.items, data.log, state.ctx, today(), { seen: state.seen, must: byId(state.must) });
-    state.outfit = { ids: r.items.map(i => i.id), missing: r.missing };
+    // Ưu tiên bộ phối sẵn và bộ bạn đã lưu; không có bộ hợp mới để app tự ghép.
+    const mine = data.saved.map(s => ({ id: 's' + s.id, occ: [s.ctx?.occasion], ids: s.itemIds, note: '' }));
+    const found = L.pickLook(L.LOOKS.concat(mine), data.items, data.log, state.ctx, today(), { seen: state.seenLooks, rejected: readRejected(), must: byId(state.must) });
+    if (found) state.outfit = { ids: found.ids, missing: [], look: found.id, note: found.note };
+    else {
+      const r = R.suggest(data.items, data.log, state.ctx, today(), { seen: state.seen, must: byId(state.must) });
+      state.outfit = { ids: r.items.map(i => i.id), missing: r.missing };
+    }
     mix(false);
   }
   function mix(shuffle) {
@@ -318,6 +328,11 @@
         case 'build':
           state.must = id || draft.id; state.seen.clear(); if (sheet.open) sheet.close();
           state.tab = 'today'; suggest(); render(); $('.board')?.scrollIntoView(); break;
+        case 'reject': {
+          const gone = readRejected().add(state.outfit.look); localStorage.setItem('rejected', JSON.stringify([...gone]));
+          suggest(); render(); toast('Đã bỏ bộ đó'); break;
+        }
+        case 'unreject': localStorage.removeItem('rejected'); render(); toast('Đã hiện lại'); break;
         case 'remix': mix(true); render(); break;
         case 'wear': await wear(); break;
         case 'save': {
