@@ -1,0 +1,213 @@
+// Quy tắc gợi ý. Không đụng tới giao diện nên test được bằng node.
+(function (root) {
+  'use strict';
+
+  const CATS = { bottom: 'Quần/váy', top: 'Áo', coat: 'Áo khoác', shoes: 'Giày', socks: 'Vớ', bag: 'Túi xách', acc: 'Phụ kiện' };
+  const REST_CATS = ['bottom', 'top', 'coat', 'socks']; // phải giặt nên nghỉ
+  const REST_DAYS = 3;
+
+  const COLORS = {
+    white: ['Trắng', '#f7f7f5', 'neutral'], beige: ['Be/kem', '#d9c5a0', 'neutral'],
+    grey: ['Xám', '#8e8e8e', 'neutral'], black: ['Đen', '#1d1d1d', 'neutral'],
+    brown: ['Nâu', '#7a5236', 'neutral'], navy: ['Xanh navy', '#1f2d55', 'neutral'],
+    denim: ['Xanh jean', '#5b7fa6', 'neutral'], blue: ['Xanh dương', '#2f7fd8', 'cool'],
+    green: ['Xanh lá', '#4c8a4a', 'cool'], purple: ['Tím', '#8456a8', 'cool'],
+    red: ['Đỏ', '#c0262c', 'warm'], pink: ['Hồng', '#e58aa5', 'warm'],
+    orange: ['Cam', '#e07a35', 'warm'], yellow: ['Vàng', '#e8c23a', 'warm'],
+    multi: ['Nhiều màu', '#b9a7c9', 'multi'],
+  };
+
+  const OCCASIONS = { work: 'Đi làm', cafe: 'Cà phê, dạo phố', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', home: 'Ở nhà' };
+  const PLACES = { mild: 'Bình thường', ac: 'Phòng máy lạnh', hot: 'Ngoài trời nóng', cold: 'Trời lạnh' };
+  const DRESSCODES = { free: 'Không có', smart: 'Smart casual', formal: 'Trang trọng', black: 'Tông đen', white: 'Tông trắng', pastel: 'Pastel', red: 'Có màu đỏ' };
+  const OCCASION_LEVEL = { work: 2, cafe: 1, party: 3, date: 2, travel: 1, home: 1 };
+
+  function dayNumber(s) { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
+
+  // Ngày mặc gần nhất của mỗi món, tính từ lịch đã mặc.
+  function lastWornMap(log) {
+    const map = {};
+    for (const e of log) for (const id of e.itemIds) if (!map[id] || e.date > map[id]) map[id] = e.date;
+    return map;
+  }
+
+  // Còn phải nghỉ mấy ngày. Mặc thứ Hai thì thứ Năm (cách 3 ngày) mới được gợi ý lại.
+  function restLeft(item, lastWorn, today) {
+    const last = lastWorn[item.id];
+    if (!last || !REST_CATS.includes(item.cat)) return 0;
+    return Math.max(0, REST_DAYS - (dayNumber(today) - dayNumber(last)));
+  }
+
+  function targetLevel(ctx) {
+    if (ctx.dresscode === 'formal') return 3;
+    if (ctx.dresscode === 'smart') return 2;
+    return OCCASION_LEVEL[ctx.occasion] || 2;
+  }
+
+  function fitsDresscodeColor(item, code) {
+    if (code === 'black') return item.color === 'black';
+    if (code === 'white') return item.color === 'white' || item.color === 'beige';
+    if (code === 'pastel') return !!item.pastel || item.color === 'white' || item.color === 'beige';
+    return true;
+  }
+
+  function colorScore(items) {
+    const accents = items.map(i => i.color).filter(c => COLORS[c] && COLORS[c][2] !== 'neutral');
+    const unique = [...new Set(accents)];
+    if (unique.length === 0) return 2;
+    if (unique.length === 1) return 3;               // nền trung tính + 1 màu nhấn
+    let s = 2 - (unique.length - 1) * 2;
+    const tones = new Set(unique.map(c => COLORS[c][2]));
+    if (tones.has('warm') && tones.has('cool')) s -= 2;
+    if (unique.includes('multi')) s -= 3;            // họa tiết đi với màu khác dễ rối
+    return s;
+  }
+
+  function itemScore(item, ctx) {
+    let s = -2 * Math.abs((item.formality || 2) - targetLevel(ctx));
+    const occ = item.occasions || [];
+    if (occ.length) s += occ.includes(ctx.occasion) ? 2 : -2;
+    return s;
+  }
+
+  function outfitScore(items, ctx) {
+    let s = items.reduce((a, i) => a + itemScore(i, ctx), 0) / Math.max(1, items.length) * 3 + colorScore(items);
+    if (ctx.dresscode === 'red') s += items.some(i => i.color === 'red') ? 6 : 0;
+    return s;
+  }
+
+  function needsCoat(ctx) { return ctx.place === 'cold' || ctx.place === 'ac' || ctx.dresscode === 'formal'; }
+
+  function sample(list, rand) { return list[Math.floor(rand() * list.length)]; }
+
+  // Trả về { items, key, missing } — missing là loại bắt buộc đang không còn món hợp lệ.
+  function suggest(allItems, log, ctx, today, opts = {}) {
+    const rand = opts.random || Math.random;
+    const seen = opts.seen || new Set();
+    const lastWorn = lastWornMap(log);
+    const ready = allItems.filter(i => restLeft(i, lastWorn, today) === 0);
+    const strict = ['black', 'white', 'pastel'].includes(ctx.dresscode);
+    const of = cat => {
+      let list = ready.filter(i => i.cat === cat);
+      // Dresscode theo màu áp cho quần áo; giày, túi, phụ kiện được nới nếu không có món đúng tông.
+      if (strict) {
+        const match = list.filter(i => fitsDresscodeColor(i, ctx.dresscode));
+        if (['top', 'bottom', 'coat'].includes(cat) || match.length) list = match;
+      }
+      return list;
+    };
+
+    const bottoms = of('bottom'), tops = of('top'), shoes = of('shoes');
+    const missing = [];
+    const onePieces = bottoms.filter(b => b.onePiece);
+    const separates = bottoms.filter(b => !b.onePiece);
+    const bases = onePieces.map(b => [b]);
+    for (const b of separates) for (const t of tops) bases.push([b, t]);
+    if (!bases.length) {
+      if (!bottoms.length) missing.push('bottom');
+      if (!tops.length) missing.push('top');
+    }
+    if (!shoes.length) missing.push('shoes');
+
+    const shoeList = shoes.length ? shoes : [null];
+    const combos = [];
+    for (const base of (bases.length ? bases : [bottoms.slice(0, 1).concat(tops.slice(0, 1))])) {
+      for (const sh of shoeList) {
+        const items = sh ? base.concat(sh) : base;
+        if (!items.length) continue;
+        combos.push({ items, score: outfitScore(items, ctx) + rand() * 0.5 });
+      }
+    }
+    if (!combos.length) return { items: [], key: '', missing };
+    combos.sort((a, b) => b.score - a.score);
+    const keyOf = c => c.items.map(i => i.id).sort().join('|');
+    const good = combos.filter(c => c.score >= combos[0].score - 3);
+    let pool = good.filter(c => !seen.has(keyOf(c)));
+    if (!pool.length) pool = combos.filter(c => !seen.has(keyOf(c))).slice(0, 5);
+    if (!pool.length) { seen.clear(); pool = good; }
+    const pick = sample(pool.slice(0, 8), rand);
+    const items = pick.items.slice();
+    seen.add(keyOf(pick));
+
+    const best = cat => {
+      const list = of(cat).map(i => ({ i, s: outfitScore(items.concat(i), ctx) + rand() * 1.5 }));
+      list.sort((a, b) => b.s - a.s);
+      return list.length ? list[0].i : null;
+    };
+    const add = cat => { const i = best(cat); if (i) items.push(i); else missing.push(cat); };
+    if (needsCoat(ctx)) add('coat');
+    if (items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
+    for (const cat of ['bag', 'acc']) {
+      if (cat === 'bag' && ctx.occasion === 'home') continue;
+      const i = best(cat); if (i) items.push(i);
+    }
+    return { items, key: keyOf(pick), missing };
+  }
+
+  // ---------- Make up ----------
+  const COSMETICS = { lip: 'Son', blush: 'Má hồng', eye: 'Phấn mắt', liner: 'Kẻ mắt', nail: 'Sơn móng' };
+  const INTENSITY = { 1: 'Nhẹ', 2: 'Vừa', 3: 'Đậm' };
+
+  function hsl(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    if (!d) return { h: 0, s: 0, l };
+    const s = d / (1 - Math.abs(2 * l - 1));
+    let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: (h * 60 + 360) % 360, s, l };
+  }
+
+  // Tông ấm: cam, nâu, đỏ gạch. Tông lạnh: hồng tím, đỏ rượu ánh xanh, mận.
+  function shadeTone(hex) {
+    const { h, s } = hsl(hex);
+    if (s < 0.12) return 'neutral';
+    return h >= 8 && h < 70 ? 'warm' : 'cool';
+  }
+
+  const WARM_COLORS = ['beige', 'brown', 'red', 'orange', 'yellow', 'green'];
+  const COOL_COLORS = ['navy', 'blue', 'purple', 'pink', 'denim', 'grey'];
+
+  function outfitTone(items) {
+    let w = 0, c = 0;
+    for (const i of items) {
+      const weight = ['top', 'bottom', 'coat'].includes(i.cat) ? (i.cat === 'top' ? 2 : 1) : 0.3;
+      if (WARM_COLORS.includes(i.color)) w += weight;
+      if (COOL_COLORS.includes(i.color)) c += weight;
+    }
+    return w > c ? 'warm' : c > w ? 'cool' : 'neutral';
+  }
+
+  function suggestMakeup(cosmetics, items, ctx, opts = {}) {
+    const rand = opts.random || Math.random;
+    const tone = outfitTone(items);
+    let level = targetLevel(ctx);
+    if (ctx.dresscode === 'pastel' || ctx.occasion === 'home') level = 1;
+    const out = [];
+    for (const type of Object.keys(COSMETICS)) {
+      const options = [];
+      for (const c of cosmetics.filter(c => c.type === type)) {
+        if (!c.shades.length) continue;
+        const shades = c.shades.map(sh => {
+          const t = shadeTone(sh.hex);
+          return { sh, s: tone === 'neutral' || t === 'neutral' ? 1 : t === tone ? 2 : -1 };
+        }).sort((a, b) => b.s - a.s);
+        let chosen = [shades[0].sh];
+        // Phấn mắt: một ô nền sáng và một ô nhấn đậm hơn, ưu tiên cùng tông.
+        if (type === 'eye' && shades.length > 1) {
+          const top = shades.slice(0, Math.max(2, shades.filter(x => x.s === shades[0].s).length)).map(x => x.sh);
+          top.sort((a, b) => hsl(b.hex).l - hsl(a.hex).l);
+          chosen = [top[0], top[top.length - 1]];
+        }
+        const score = shades[0].s * 2 - Math.abs((c.intensity || 2) - level) * 2 + rand() * (opts.shuffle ? 6 : 0.5);
+        options.push({ cosmetic: c, shades: chosen, score });
+      }
+      options.sort((a, b) => b.score - a.score);
+      if (options.length) out.push({ type, cosmeticId: options[0].cosmetic.id, name: options[0].cosmetic.name, shades: options[0].shades });
+    }
+    return { tone, level, picks: out };
+  }
+
+  const api = { CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore };
+  if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
+})(this);
