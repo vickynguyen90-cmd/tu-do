@@ -70,11 +70,8 @@
     const slots = Object.keys(R.CATS).filter(c => !(c === 'top' && onePiece && !items.some(i => i.cat === 'top')));
     h += `<h2>Bộ gợi ý (chạm vào món để đổi)</h2>`;
     if (o.missing.length) h += `<p class="warn">Không còn món hợp lệ: ${o.missing.map(c => R.CATS[c].toLowerCase()).join(', ')}. Chạm ô trống để tự chọn, kể cả đồ đang nghỉ.</p>`;
-    h += `<div class="grid">${slots.map(cat => {
-      const it = items.find(i => i.cat === cat);
-      return it ? tile(it, 'swap', `<small>${R.CATS[cat]}</small>${restInfo(it)}`)
-        : `<button type="button" class="tile" data-act="pick" data-v="${cat}"><span class="ph">+</span><small>${R.CATS[cat]}</small></button>`;
-    }).join('')}</div>`;
+    h += board(items, onePiece);
+    h += `<div class="chips">${slots.map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">${items.some(i => i.cat === cat) ? 'Đổi' : '+'} ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
     h += `<h2>Make up đi kèm</h2>`;
     const picks = state.makeup?.picks || [];
     h += picks.length ? picks.map(p => `<div class="line">${p.shades.map(s => dot(s.hex)).join('')}<span><b>${R.COSMETICS[p.type]}</b> ${esc(p.name)}
@@ -82,6 +79,15 @@
       : `<p class="note">Chưa có mỹ phẩm. Thêm ở mục Make up.</p>`;
     return h + `<div class="row"><button class="primary" data-act="wear">Mặc bộ này</button></div>
       <div class="row"><button data-act="suggest">Đổi bộ khác</button><button data-act="remix">Đổi make up</button><button data-act="save">Lưu bộ</button></div>`;
+  }
+
+  // Bày cả bộ lên một bảng trắng như trang tạp chí; chạm vào món để đổi.
+  function board(items, onePiece) {
+    return `<div class="board${onePiece ? ' one' : ''}">${items.map(it => {
+      const img = safeImg(it.photo), name = esc(it.name || R.CATS[it.cat]);
+      return `<button type="button" class="piece p-${it.cat}" data-act="swap" data-id="${esc(it.id)}" aria-label="Đổi ${name}">
+        ${img ? `<img src="${img}" alt="">` : `${dot(R.COLORS[it.color]?.[1])}<small>${name}</small>`}</button>`;
+    }).join('')}</div>`;
   }
 
   function viewCloset() {
