@@ -38,6 +38,10 @@
     return Math.max(0, REST_DAYS - (dayNumber(today) - dayNumber(last)));
   }
 
+  const FORGOTTEN_DAYS = 30;
+  // Số ngày từ lần mặc gần nhất, null là chưa mặc lần nào.
+  const idleDays = (item, lastWorn, today) => lastWorn[item.id] ? dayNumber(today) - dayNumber(lastWorn[item.id]) : null;
+
   function targetLevel(ctx) {
     if (ctx.dresscode === 'formal') return 3;
     if (ctx.dresscode === 'smart') return 2;
@@ -146,16 +150,25 @@
 
   function needsCoat(ctx) { return ctx.place === 'cold' || ctx.place === 'ac' || ctx.dresscode === 'formal'; }
 
-  function sample(list, rand) { return list[Math.floor(rand() * list.length)]; }
+  // Bốc ngẫu nhiên, bộ điểm cao hơn thì dễ trúng hơn.
+  function sample(list, rand) {
+    const weights = list.map(c => Math.exp(c.score - list[0].score));
+    let r = rand() * weights.reduce((a, b) => a + b, 0);
+    return list.find((c, i) => (r -= weights[i]) < 0) || list[list.length - 1];
+  }
 
   // Trả về { items, key, missing } — missing là loại bắt buộc đang không còn món hợp lệ.
   function suggest(allItems, log, ctx, today, opts = {}) {
     const rand = opts.random || Math.random;
     const seen = opts.seen || new Set();
     const lastWorn = lastWornMap(log);
-    const ready = allItems.filter(i => restLeft(i, lastWorn, today) === 0);
+    const must = opts.must || null; // món người dùng muốn phối quanh, giữ kể cả khi đang nghỉ
+    const ready = allItems.filter(i => i === must || restLeft(i, lastWorn, today) === 0);
+    // Món càng lâu chưa mặc càng được cộng điểm, tối đa 3.
+    const fresh = items => 3 * items.reduce((a, i) => { const d = idleDays(i, lastWorn, today); return a + (d === null ? 1 : Math.min(d, FORGOTTEN_DAYS) / FORGOTTEN_DAYS); }, 0) / Math.max(1, items.length);
     const strict = ['black', 'white', 'pastel'].includes(ctx.dresscode);
     const of = cat => {
+      if (must && must.cat === cat) return [must];
       let list = ready.filter(i => i.cat === cat);
       // Dresscode theo màu áp cho quần áo; giày, túi, phụ kiện được nới nếu không có món đúng tông.
       if (strict) {
@@ -167,8 +180,8 @@
 
     // Đi làm không quần đùi; không có áo khoác nào mặc được thì không gợi ý hai dây.
     const hasCoat = of('coat').length > 0;
-    const bottoms = of('bottom').filter(b => !(ctx.occasion === 'work' && isShorts(b)) && (hasCoat || !isStraps(b)));
-    const tops = of('top').filter(t => hasCoat || !isStraps(t)), shoes = of('shoes').filter(s => !shoeBlocked(s, ctx.occasion));
+    const bottoms = of('bottom').filter(b => b === must || (!(ctx.occasion === 'work' && isShorts(b)) && (hasCoat || !isStraps(b))));
+    const tops = of('top').filter(t => t === must || hasCoat || !isStraps(t)), shoes = of('shoes').filter(s => s === must || !shoeBlocked(s, ctx.occasion));
     const missing = [];
     const onePieces = bottoms.filter(b => b.onePiece);
     const separates = bottoms.filter(b => !b.onePiece);
@@ -180,15 +193,17 @@
     }
     if (!shoes.length) missing.push('shoes');
 
+    const inBase = must && ['top', 'bottom'].includes(must.cat);
+    const usable = inBase ? bases.filter(b => b.includes(must)) : bases;
     const shoeList = shoes.length ? shoes : [null];
     const combos = [];
-    for (const base of (bases.length ? bases : [bottoms.slice(0, 1).concat(tops.slice(0, 1))])) {
+    for (const base of (usable.length ? usable : [bottoms.slice(0, 1).concat(tops.slice(0, 1))])) {
       for (const sh of shoeList) {
         const items = sh ? base.concat(sh) : base;
         if (!items.length) continue;
         const [b, t] = base;
         const bulky = t && fitOf(b) === 'loose' && fitOf(t) === 'loose' ? 4 : 0;
-        combos.push({ items, score: outfitScore(items, ctx) - bulky - (harmonious(items) ? 0 : 20) + rand() * 0.5 });
+        combos.push({ items, score: outfitScore(items, ctx) + fresh(items) - bulky - (harmonious(items) ? 0 : 20) + rand() * 0.5 });
       }
     }
     if (!combos.length) return { items: [], key: '', missing };
@@ -201,17 +216,19 @@
     const pick = sample(pool.slice(0, 8), rand);
     const items = pick.items.slice();
     seen.add(keyOf(pick));
+    if (must && !items.includes(must)) items.push(must);
 
     // Món bắt buộc thì vẫn lấy dù phá quy tắc màu; món thêm cho đẹp thì bỏ qua.
     const best = (cat, required, filter = () => true) => {
       const free = of(cat).filter(i => !items.includes(i) && filter(i));
       let pool = free.filter(i => harmonious(items.concat(i)));
       if (!pool.length && required) pool = free;
-      const list = pool.map(i => ({ i, s: outfitScore(items.concat(i), ctx) + rand() * 1.5 }));
+      const list = pool.map(i => ({ i, s: outfitScore(items.concat(i), ctx) + fresh([i]) + rand() * 1.5 }));
       list.sort((a, b) => b.s - a.s);
       return list.length ? list[0].i : null;
     };
-    const add = cat => { const i = best(cat, true); if (i) items.push(i); else missing.push(cat); };
+    const has = cat => items.some(i => i.cat === cat);
+    const add = cat => { if (has(cat)) return; const i = best(cat, true); if (i) items.push(i); else missing.push(cat); };
     const layering = ctx.style === 'layer';
     const top = items.find(i => i.cat === 'top');
     let over = null;
@@ -220,11 +237,11 @@
       if (over) items.push(over);
     }
     if (needsCoat(ctx) || items.some(isStraps)) add('coat');
-    else if (layering && !over && ctx.place !== 'hot') { const c = best('coat'); if (c) items.push(c); }
+    else if (layering && !over && ctx.place !== 'hot' && !has('coat')) { const c = best('coat'); if (c) items.push(c); }
     if (items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
-    if (ctx.occasion !== 'home') { const bag = best('bag'); if (bag) items.push(bag); }
+    if (ctx.occasion !== 'home' && !has('bag')) { const bag = best('bag'); if (bag) items.push(bag); }
     const beltOk = i => !hatBlocked(i, ctx.occasion) && (accKind(i) !== 'belt' || !items.some(b => b.cat === 'bottom' && named(b, /túi hộp/i)));
-    const acc = best('acc', false, beltOk); if (acc) items.push(acc);
+    const acc = items.find(i => i.cat === 'acc') || best('acc', false, beltOk); if (acc && !items.includes(acc)) items.push(acc);
     if (layering && acc) { const more = best('acc', false, i => beltOk(i) && accKind(i) !== accKind(acc)); if (more) items.push(more); }
     return { items, key: keyOf(pick), missing };
   }
@@ -293,6 +310,6 @@
     return { tone, level, picks: out };
   }
 
-  const api = { CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, fitOf, drapeOf, isPatterned, styleNotes };
+  const api = { CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

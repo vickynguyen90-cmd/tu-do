@@ -7,7 +7,7 @@
   const state = {
     tab: 'today', filter: 'all', cfilter: 'lip',
     ctx: Object.assign({ occasion: 'work', place: 'mild', dresscode: 'free', style: 'basic' }, readCtx()),
-    outfit: null, makeup: null, seen: new Set(),
+    outfit: null, makeup: null, seen: new Set(), must: null,
   };
 
   function readCtx() { try { return JSON.parse(localStorage.getItem('ctx')) || {}; } catch { return {}; } }
@@ -71,6 +71,7 @@
     const slots = Object.keys(R.CATS).filter(c => !(c === 'top' && onePiece && !items.some(i => i.cat === 'top')));
     h += `<h2>Bộ gợi ý (chạm vào món để đổi)</h2>`;
     if (o.missing.length) h += `<p class="warn">Không còn món hợp lệ: ${o.missing.map(c => R.CATS[c].toLowerCase()).join(', ')}. Chạm ô trống để tự chọn, kể cả đồ đang nghỉ.</p>`;
+    if (state.must && items.some(i => i.id === state.must)) h += `<p class="note">Đang phối quanh: ${esc(byId(state.must).name || R.CATS[byId(state.must).cat])}</p>`;
     h += R.ruleWarnings(items, state.ctx).map(w => `<p class="warn">${w}</p>`).join('');
     h += board(items, onePiece);
     h += `<div class="chips">${slots.map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">${items.some(i => i.cat === cat) ? 'Đổi' : '+'} ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
@@ -82,7 +83,7 @@
       <span class="note">${esc(p.shades.map(s => s.label).filter(Boolean).join(' + '))}</span></span></div>`).join('')
       : `<p class="note">Chưa có mỹ phẩm. Thêm ở mục Make up.</p>`;
     return h + `<div class="row"><button class="primary" data-act="wear">Mặc bộ này</button></div>
-      <div class="row"><button data-act="suggest">Đổi bộ khác</button><button data-act="remix">Đổi make up</button><button data-act="save">Lưu bộ</button></div>`;
+      <div class="row"><button data-act="again">Đổi bộ khác</button><button data-act="remix">Đổi make up</button><button data-act="save">Lưu bộ</button></div>`;
   }
 
   // Bày cả bộ lên một bảng trắng như trang tạp chí; chạm vào món để đổi.
@@ -97,13 +98,25 @@
     }).join('')}</div>`;
   }
 
+  function viewForgotten() {
+    const worn = R.lastWornMap(data.log), now = today();
+    const idle = data.items.map(i => ({ i, d: R.idleDays(i, worn, now) }));
+    const never = idle.filter(x => x.d === null);
+    const old = idle.filter(x => x.d !== null && x.d > R.FORGOTTEN_DAYS).sort((a, b) => b.d - a.d);
+    const grid = list => `<div class="grid">${list.map(x => tile(x.i, 'build', `<small>${x.d === null ? 'Chưa mặc lần nào' : x.d + ' ngày chưa mặc'}</small>`)).join('')}</div>`;
+    return `<p class="note">Chạm vào một món, app phối cả bộ quanh món đó theo dịp đang chọn ở mục Hôm nay.</p>
+      ${old.length ? `<h2>Hơn ${R.FORGOTTEN_DAYS} ngày chưa mặc · ${old.length}</h2>${grid(old)}` : ''}
+      ${never.length ? `<h2>Chưa mặc lần nào · ${never.length}</h2>${grid(never)}` : ''}
+      ${old.length || never.length ? '' : '<p class="note">Không có món nào bị bỏ quên.</p>'}`;
+  }
+
   function viewCloset() {
     const list = data.items.filter(i => state.filter === 'all' || i.cat === state.filter);
     return `<h1>Tủ đồ · ${data.items.length} món</h1>
-      ${chips({ all: 'Tất cả', ...R.CATS }, state.filter, 'filter')}
+      ${chips({ all: 'Tất cả', ...R.CATS, forgotten: 'Bị bỏ quên' }, state.filter, 'filter')}
       <div class="row"><button class="primary" data-act="add-item">Thêm món</button></div>
-      <div class="grid">${list.map(i => tile(i, 'edit-item')).join('')}</div>
-      ${list.length ? '' : '<p class="note">Chưa có món nào ở đây.</p>'}`;
+      ${state.filter === 'forgotten' ? viewForgotten() : `<div class="grid">${list.map(i => tile(i, 'edit-item')).join('')}</div>
+      ${list.length ? '' : '<p class="note">Chưa có món nào ở đây.</p>'}`}`;
   }
 
   function viewMakeup() {
@@ -134,7 +147,7 @@
 
   // ---------- Gợi ý ----------
   function suggest() {
-    const r = R.suggest(data.items, data.log, state.ctx, today(), { seen: state.seen });
+    const r = R.suggest(data.items, data.log, state.ctx, today(), { seen: state.seen, must: byId(state.must) });
     state.outfit = { ids: r.items.map(i => i.id), missing: r.missing };
     mix(false);
   }
@@ -215,7 +228,7 @@
   let draft;
   function itemForm(item) {
     draft = item ? { ...item, occasions: [...(item.occasions || [])] }
-      : { id: uid(), cat: state.filter === 'all' ? 'top' : state.filter, color: 'white', formality: 2, occasions: [], name: '' };
+      : { id: uid(), cat: ['all', 'forgotten'].includes(state.filter) ? 'top' : state.filter, color: 'white', formality: 2, occasions: [], name: '' };
     draft.isNew = !item;
     drawItemForm();
   }
@@ -236,7 +249,7 @@
       <h2>Hợp dịp (bỏ trống = dịp nào cũng được)</h2>${chips(R.OCCASIONS, d.occasions, 'f-occ')}
       <h2>Tên gọi (không bắt buộc)</h2><input type="text" id="name" maxlength="60" value="${esc(d.name)}" placeholder="Ví dụ: sơ mi trắng tay dài">
       <div class="row"><button class="primary" data-act="f-save">Lưu vào tủ</button></div>
-      ${d.isNew ? '' : `<div class="row"><button data-act="f-worn">Hôm nay đã mặc</button><button class="danger" data-act="f-del">Xoá món</button></div>`}`);
+      ${d.isNew ? '' : `<div class="row"><button data-act="build">Phối với món này</button></div><div class="row"><button data-act="f-worn">Hôm nay đã mặc</button><button class="danger" data-act="f-del">Xoá món</button></div>`}`);
     sheet.scrollTop = top;
   }
 
@@ -299,8 +312,12 @@
     try {
       switch (act) {
         case 'occasion': case 'place': case 'dresscode': case 'style':
-          state.ctx[act] = v; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); break;
-        case 'suggest': suggest(); render(); break;
+          state.must = null; state.ctx[act] = v; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); break;
+        case 'suggest': state.must = null; suggest(); render(); break;
+        case 'again': suggest(); render(); break;
+        case 'build':
+          state.must = id || draft.id; state.seen.clear(); if (sheet.open) sheet.close();
+          state.tab = 'today'; suggest(); render(); $('.board')?.scrollIntoView(); break;
         case 'remix': mix(true); render(); break;
         case 'wear': await wear(); break;
         case 'save': {
