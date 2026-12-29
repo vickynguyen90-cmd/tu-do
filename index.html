@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tủ đồ">
-<meta name="theme-color" content="#faf8f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#f7f2ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161514" media="(prefers-color-scheme: dark)">
 <title>Tủ đồ</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,12 +13,13 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="splash" aria-hidden="true"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6a2 2 0 1 1 2 2v2l9 6.500a1 1 0 0 1-.6 1.800H3.600a1 1 0 0 1-.6-1.800L12 10"/></svg></i><b>Tủ đồ</b></div>
 <main id="view"></main>
 <nav id="tabs">
-  <button data-tab="today">Hôm nay</button>
-  <button data-tab="closet">Tủ đồ</button>
-  <button data-tab="makeup">Make up</button>
-  <button data-tab="saved">Đã lưu</button>
+  <button data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.800-5.2L5 10l5.200-1.8zM19 16v4M17 18h4"/></svg><span>Hôm nay</span></button>
+  <button data-tab="closet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6a2 2 0 1 1 2 2v2l9 6.500a1 1 0 0 1-.6 1.800H3.600a1 1 0 0 1-.6-1.800L12 10"/></svg><span>Tủ đồ</span></button>
+  <button data-tab="makeup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11h6v10H9zM10 11V6l4-3v8M8 15h8"/></svg><span>Make up</span></button>
+  <button data-tab="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg><span>Đã lưu</span></button>
 </nav>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status"></div>

@@ -7,7 +7,7 @@
   const state = {
     tab: 'today', filter: 'all', cfilter: 'lip',
     ctx: Object.assign({ occasion: 'work', place: 'mild', dresscode: 'free', style: 'basic' }, readCtx()),
-    outfit: null, makeup: null, seen: new Set(), seenLooks: new Set(), must: null,
+    outfit: null, makeup: null, showFilter: false, seen: new Set(), seenLooks: new Set(), must: null,
   };
 
   function readCtx() { try { return JSON.parse(localStorage.getItem('ctx')) || {}; } catch { return {}; } }
@@ -51,6 +51,15 @@
 
   const readRejected = () => { try { return new Set(JSON.parse(localStorage.getItem('rejected')) || []); } catch { return new Set(); } };
 
+  // ---------- Biểu tượng ----------
+  const ICONS = {"work":"<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18\"/>","cafe":"<path d=\"M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3\"/>","party":"<path d=\"M5 4h14l-7 8zM12 12v8M8 20h8\"/>","date":"<path d=\"M12 20S4 14.6 4 9a4.2 4.2 0 0 1 8-1.8A4.2 4.2 0 0 1 20 9c0 5.600-8 11-8 11z\"/>","travel":"<rect x=\"5\" y=\"7\" width=\"14\" height=\"13\" rx=\"2\"/><path d=\"M9 7V4h6v3M9 11v5M15 11v5\"/>","home":"<path d=\"M4 11l8-7 8 7M6 10v10h12V10\"/>","today":"<path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.800-5.2L5 10l5.200-1.8zM19 16v4M17 18h4\"/>","closet":"<path d=\"M10 6a2 2 0 1 1 2 2v2l9 6.500a1 1 0 0 1-.6 1.800H3.600a1 1 0 0 1-.6-1.800L12 10\"/>","makeup":"<path d=\"M9 11h6v10H9zM10 11V6l4-3v8M8 15h8\"/>","saved":"<path d=\"M6 4h12v17l-6-4-6 4z\"/>","all":"<rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/>","top":"<path d=\"M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z\"/>","bottom":"<path d=\"M7 4h10l2 16h-5l-2-10-2 10H5z\"/>","coat":"<path d=\"M8 3L4 6v15h6V9zM16 3l4 3v15h-6V9zM8 3l4 6 4-6z\"/>","shoes":"<path d=\"M3 8l5 1 4 5 7 2a2 2 0 0 1 2 2v1H3z\"/>","socks":"<path d=\"M9 3h7v9l-5 7a3.500 3.500 0 0 1-5-5l3-3zM9 6h7\"/>","bag":"<path d=\"M4 9h16l-1 11H5zM9 9V7a3 3 0 0 1 6 0v2\"/>","acc":"<circle cx=\"7\" cy=\"14\" r=\"3.500\"/><circle cx=\"17\" cy=\"14\" r=\"3.500\"/><path d=\"M10.500 14a1.500 1.500 0 0 1 3 0M3.500 14L5 7M20.500 14L19 7\"/>","forgotten":"<circle cx=\"12\" cy=\"12\" r=\"8.500\"/><path d=\"M12 7v5l3 2\"/>","filter":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","down":"<path d=\"M8 4v10M8 14l3 6a2 2 0 0 0 3-2v-3h4a2 2 0 0 0 2-2.300l-1-6A2 2 0 0 0 17 5H8H4v9h4\"/>","refresh":"<path d=\"M19 8a8 8 0 0 0-14 1M5 4v5h5M5 16a8 8 0 0 0 14-1M19 20v-5h-5\"/>"};
+  const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
+  const circles = (map, current, act) => `<div class="circles">${Object.entries(map).map(([k, v]) =>
+    `<button type="button" data-act="${act}" data-v="${k}" aria-pressed="${current === k}"><i>${icon(k)}</i>${esc(v)}</button>`).join('')}</div>`;
+  const header = (small, title) => `<header><span>${esc(small)}</span><h1>${esc(title)}</h1></header>`;
+  const SHORT_OCC = { work: 'Đi làm', cafe: 'Cà phê', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', home: 'Ở nhà' };
+  const dateLine = () => new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
+
   // ---------- Màn hình ----------
   function render() {
     document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', false));
@@ -59,25 +68,30 @@
   }
 
   function viewToday() {
-    let h = `<h1>Hôm nay mặc gì?</h1>
-      <h2>Dịp</h2>${chips(R.OCCASIONS, state.ctx.occasion, 'occasion')}
-      <h2>Ở đâu, thời tiết</h2>${chips(R.PLACES, state.ctx.place, 'place')}
-      <h2>Dresscode</h2>${chips(R.DRESSCODES, state.ctx.dresscode, 'dresscode')}
-      <h2>Kiểu phối</h2>${chips(R.STYLES, state.ctx.style, 'style')}
-      <div class="row"><button class="primary" data-act="suggest">Gợi ý cho tui</button></div>`;
+    const extra = (state.ctx.dresscode !== 'free' ? 1 : 0) + (state.ctx.style !== 'basic' ? 1 : 0);
+    let h = header(dateLine(), 'Hôm nay mặc gì?') + circles(SHORT_OCC, state.ctx.occasion, 'occasion') + `
+      <div class="bar"><select id="place" aria-label="Ở đâu, thời tiết">${Object.entries(R.PLACES).map(([k, v]) => `<option value="${k}"${k === state.ctx.place ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>
+        <button data-act="toggle-filter" aria-expanded="${state.showFilter}">${icon('filter')}Lọc${extra ? ' · ' + extra : ''}</button></div>
+      ${state.showFilter ? `<h2>Dresscode</h2>${chips(R.DRESSCODES, state.ctx.dresscode, 'dresscode')}<h2>Kiểu phối</h2>${chips(R.STYLES, state.ctx.style, 'style')}` : ''}
+      ${state.outfit ? '' : '<div class="row"><button class="primary" data-act="suggest">Gợi ý cho tui</button></div>'}`;
     if (!data.items.length) return h + `<p class="note">Tủ còn trống. Qua mục Tủ đồ để thêm vài món: ít nhất một áo, một quần hoặc váy và một đôi giày.</p>`;
     const o = state.outfit;
     if (!o) return h;
     const items = o.ids.map(byId).filter(Boolean);
     const onePiece = items.some(i => i.onePiece);
     const slots = Object.keys(R.CATS).filter(c => !(c === 'top' && onePiece && !items.some(i => i.cat === 'top')));
-    h += `<h2>${o.look ? 'Bộ phối sẵn' : o.newId ? 'Phối thử món mới' : 'Bộ app tự ghép'} (chạm vào món để đổi)</h2>`;
+    h += `<h2 class="tag">${o.look ? 'Bộ phối sẵn' : o.newId ? 'Phối thử món mới' : 'Bộ app tự ghép'} (chạm vào món để đổi)</h2>`;
     if (o.newId && byId(o.newId)) h += `<p class="note">Quanh món: ${esc(byId(o.newId).name || R.CATS[byId(o.newId).cat])}. Ưng thì bấm Lưu bộ.</p>`;
     if (o.missing.length) h += `<p class="warn">Không còn món hợp lệ: ${o.missing.map(c => R.CATS[c].toLowerCase()).join(', ')}. Chạm ô trống để tự chọn, kể cả đồ đang nghỉ.</p>`;
     if (state.must && items.some(i => i.id === state.must)) h += `<p class="note">Đang phối quanh: ${esc(byId(state.must).name || R.CATS[byId(state.must).cat])}</p>`;
     if (!o.look) h += R.ruleWarnings(items, state.ctx).map(w => `<p class="warn">${w}</p>`).join('');
     h += board(items, onePiece);
-    h += `<div class="chips">${slots.map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">${items.some(i => i.cat === cat) ? 'Đổi' : '+'} ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
+    h += `<div class="actions">
+      ${o.look?.startsWith('p') ? `<button data-act="reject" aria-label="Bộ này xấu, đừng gợi ý nữa">${icon('down')}</button>` : ''}
+      <button data-act="save" aria-label="Lưu bộ">${icon('saved')}</button>
+      <button data-act="again" aria-label="Đổi bộ khác">${icon('refresh')}</button>
+      <button class="primary" data-act="wear">Mặc bộ này</button></div>`;
+    h += `<div class="chips swap">${slots.map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">${items.some(i => i.cat === cat) ? 'Đổi' : '+'} ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
     const notes = o.note ? [o.note] : R.styleNotes(items, state.ctx);
     if (notes.length) h += `<h2>Mặc sao cho đẹp</h2>${notes.map(n => `<div class="line">${esc(n)}</div>`).join('')}`;
     h += `<h2>Make up đi kèm</h2>`;
@@ -85,9 +99,7 @@
     h += picks.length ? picks.map(p => `<div class="line">${p.shades.map(s => dot(s.hex)).join('')}<span><b>${R.COSMETICS[p.type]}</b> ${esc(p.name)}
       <span class="note">${esc(p.shades.map(s => s.label).filter(Boolean).join(' + '))}</span></span></div>`).join('')
       : `<p class="note">Chưa có mỹ phẩm. Thêm ở mục Make up.</p>`;
-    return h + `<div class="row"><button class="primary" data-act="wear">Mặc bộ này</button></div>
-      <div class="row"><button data-act="again">Đổi bộ khác</button><button data-act="remix">Đổi make up</button><button data-act="save">Lưu bộ</button></div>
-      ${o.look?.startsWith('p') ? '<div class="row"><button class="danger" data-act="reject">Bộ này xấu, đừng gợi ý nữa</button></div>' : ''}`;
+    return h + (picks.length ? '<div class="row"><button data-act="remix">Đổi make up</button></div>' : '');
   }
 
   // Bày cả bộ lên một bảng trắng như trang tạp chí; chạm vào món để đổi.
@@ -116,16 +128,16 @@
 
   function viewCloset() {
     const list = data.items.filter(i => state.filter === 'all' || i.cat === state.filter);
-    return `<h1>Tủ đồ · ${data.items.length} món</h1>
-      ${chips({ all: 'Tất cả', ...R.CATS, forgotten: 'Bị bỏ quên' }, state.filter, 'filter')}
+    return `${header(data.items.length + ' món', 'Tủ đồ')}
+      ${circles({ all: 'Tất cả', ...R.CATS, forgotten: 'Bị quên' }, state.filter, 'filter')}
       <div class="row"><button class="primary" data-act="add-item">Thêm món</button></div>
-      ${state.filter === 'forgotten' ? viewForgotten() : `<div class="grid">${list.map(i => tile(i, 'edit-item')).join('')}</div>
+      ${state.filter === 'forgotten' ? viewForgotten() : `<div class="grid three">${list.map(i => tile(i, 'edit-item')).join('')}</div>
       ${list.length ? '' : '<p class="note">Chưa có món nào ở đây.</p>'}`}`;
   }
 
   function viewMakeup() {
     const list = data.cosmetics.filter(c => c.type === state.cfilter);
-    return `<h1>Make up · ${data.cosmetics.length} món</h1>
+    return `${header(data.cosmetics.length + ' món', 'Make up')}
       ${chips(R.COSMETICS, state.cfilter, 'cfilter')}
       <div class="row"><button class="primary" data-act="add-cos">Thêm mỹ phẩm</button></div>
       <h2>${R.COSMETICS[state.cfilter]}</h2>
@@ -136,18 +148,20 @@
   function viewSaved() {
     const names = ids => ids.map(byId).filter(Boolean).map(i => esc(i.name || R.CATS[i.cat])).join(', ') || 'Các món đã bị xoá';
     const log = [...data.log].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14);
-    return `<h1>Đã lưu</h1>
-      <h2>Bộ ưng ý</h2>${data.saved.map(s => `<div class="line"><span style="flex:1">${names(s.itemIds)}<br><span class="note">${esc(R.OCCASIONS[s.ctx?.occasion] || '')}</span></span>
-        <button data-act="use-saved" data-id="${esc(s.id)}">Xem</button><button class="danger" data-act="del-saved" data-id="${esc(s.id)}">Xoá</button></div>`).join('') || '<p class="note">Chưa lưu bộ nào.</p>'}
+    const cover = ids => ids.map(byId).filter(i => i && ['top', 'bottom', 'coat', 'shoes'].includes(i.cat)).slice(0, 4)
+      .map(i => safeImg(i.photo) ? `<img src="${safeImg(i.photo)}" alt="${esc(i.name)}">` : dot(R.COLORS[i.color]?.[1])).join('');
+    return `${header('Lookbook của bạn', 'Đã lưu')}
+      ${data.saved.length ? `<div class="looks">${data.saved.map(s => `<div><button type="button" class="cover" data-act="use-saved" data-id="${esc(s.id)}" aria-label="Xem ${names(s.itemIds)}">${cover(s.itemIds)}</button>
+        <div class="cap"><span>${esc(SHORT_OCC[s.ctx?.occasion] || '')}</span><button class="danger" data-act="del-saved" data-id="${esc(s.id)}">Xoá</button></div></div>`).join('')}</div>` : '<p class="note">Chưa lưu bộ nào. Ở màn Hôm nay, bấm hình dấu trang để lưu.</p>'}
       ${readRejected().size ? `<div class="row"><button data-act="unreject">Hiện lại ${readRejected().size} bộ đã bỏ</button></div>` : ''}
-      <h2>Đã mặc gần đây</h2>${log.map(e => `<div class="line"><span style="flex:1"><b>${viDate(e.date)}</b><br>${names(e.itemIds)}</span>
-        <button class="danger" data-act="del-log" data-id="${esc(e.id)}">Bỏ</button></div>`).join('') || '<p class="note">Chưa có.</p>'}
-      <h2>Sao lưu</h2><p class="note">Đồ và ảnh chỉ nằm trên máy này. Thỉnh thoảng lưu một file vào iCloud để không bị mất.</p>
+      <details><summary>Đã mặc gần đây</summary>${log.map(e => `<div class="line"><span style="flex:1"><b>${viDate(e.date)}</b><br>${names(e.itemIds)}</span>
+        <button class="danger" data-act="del-log" data-id="${esc(e.id)}">Bỏ</button></div>`).join('') || '<p class="note">Chưa có.</p>'}</details>
+      <details open><summary>Sao lưu</summary><p class="note">Đồ và ảnh chỉ nằm trên máy này. Thỉnh thoảng lưu một file vào iCloud để không bị mất.</p>
       <div class="row"><button data-act="export">Sao lưu ra file</button><button data-act="import">Khôi phục từ file</button></div>
       <input type="file" id="restore" accept="application/json,.json" hidden>
       <div class="row"><button data-act="merge">Nhập thêm đồ</button></div>
       <p class="note">Chỉ cộng món mới từ file, không xoá hay ghi đè món đang có.</p>
-      <input type="file" id="merge" accept="application/json,.json" hidden>`;
+      <input type="file" id="merge" accept="application/json,.json" hidden></details>`;
   }
 
   // ---------- Gợi ý ----------
@@ -327,6 +341,7 @@
       switch (act) {
         case 'occasion': case 'place': case 'dresscode': case 'style':
           state.must = null; state.ctx[act] = v; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); break;
+        case 'toggle-filter': state.showFilter = !state.showFilter; render(); break;
         case 'suggest': state.must = null; suggest(); render(); break;
         case 'again': suggest(); render(); break;
         case 'build':
@@ -428,6 +443,7 @@
 
   document.addEventListener('change', async ev => {
     const t = ev.target, file = t.files?.[0];
+    if (t.id === 'place') { state.must = null; state.ctx.place = t.value; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); return; }
     if (!file) return;
     try {
       if (t.id === 'photo') {
