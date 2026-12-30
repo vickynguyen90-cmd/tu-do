@@ -28,6 +28,7 @@
       for (const type of ['travel', 'beach']) {
         const own = l.occ.includes(type);
         if (!own && !(type === 'travel' && (asked || l.occ.includes('cafe')))) continue;
+        if (its.some(i => free(i) && R.tripShirt(i, type))) continue; // đi chơi không mặc sơ mi
         let c = its.filter(i => CLOTHES.includes(i.cat));
         if (!c.some(i => i.cat === 'bottom') || !c.some(i => i.cat === 'top' || i.onePiece)) continue;
         if (trip.place === 'hot' && c.some(i => free(i) && WARM.test(name(i)))) continue;

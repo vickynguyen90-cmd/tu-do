@@ -7,7 +7,7 @@
   const state = {
     tab: 'today', filter: 'all', cfilter: 'lip',
     ctx: Object.assign({ occasion: 'work', place: 'mild', dresscode: 'free', style: 'basic' }, readCtx()),
-    outfit: null, makeup: null, showFilter: false, seen: new Set(), seenLooks: new Set(), want: [], wantCat: 'top', wantTrip: false, tripOpen: false,
+    outfit: null, makeup: null, showFilter: false, seen: new Set(), seenLooks: new Set(), want: [], wantCat: 'top', wantTrip: false, tripOpen: false, formFor: null, carriedWant: '',
     trip: null, tripForm: null, tripDay: 0, tripSeen: new Set(), tripAuto: new Set(),
   };
 
@@ -81,6 +81,21 @@
     state.want = ids; state.seen.clear(); state.seenLooks.clear();
     localStorage.setItem('want', JSON.stringify({ date: today(), ids }));
   }
+  // Mở Soạn vali: giữ phần đang chọn dở, và mang theo món đã chọn trước ở màn Hôm nay.
+  function openTripForm(t) {
+    const key = t ? t.start + t.days.length : '';
+    if (!state.tripForm || state.formFor !== key) {
+      state.tripForm = t ? { start: t.start, days: t.days.length, beach: t.days.filter(d => d.type === 'beach').length, place: t.place, want: (t.want || []).filter(byId) } : { start: dayOff(1), days: 5, beach: 0, place: 'mild', want: [] };
+      state.formFor = key; state.tripOpen = false;
+    }
+    const mine = state.want.join();
+    if (mine && mine !== state.carriedWant && !(t && t.start <= today())) {
+      state.wantTrip = true;
+      for (const i of wanted()) if (i.cat !== 'socks' && !state.tripForm.want.includes(i.id)) toggleTrip(i);
+    }
+    state.carriedWant = mine;
+  }
+  const wantChanged = t => state.tripForm.want.slice().sort().join() !== (t.want || []).filter(byId).sort().join();
   function toggleTrip(item) {
     const f = state.tripForm, max = { shoes: 1, bag: 1, acc: 2 }[item.cat];
     if (f.want.includes(item.id)) { f.want = f.want.filter(x => x !== item.id); return; }
@@ -109,7 +124,7 @@
     openSheet(trip ? 'Muốn mang món nào?' : 'Hôm nay muốn mặc gì?', `${chips(names, cat, 'want-cat')}
       ${part(trip ? 'Hợp đi chơi' : 'Hợp ' + SHORT_OCC[state.ctx.occasion].toLowerCase(), list.filter(fit))}${part('Món khác', list.filter(i => !fit(i)))}
       ${list.length ? '' : '<p class="note">Tủ chưa có loại này.</p>'}
-      <div class="wantgo"><button class="primary" data-act="want-go">${trip ? (n ? `Xong, mang ${n} món` : 'Xong, để app tự chọn') : n ? `Phối với ${n} món đã chọn` : 'Gợi ý cả bộ'}</button></div>`);
+      <div class="wantgo"><button class="primary" data-act="${trip ? 't-plan' : 'want-go'}">${trip ? `Soạn ${state.tripForm.days} ngày${n ? ` với ${n} món đã chọn` : ', app tự chọn'}` : n ? `Phối với ${n} món đã chọn` : 'Gợi ý cả bộ'}</button></div>`);
   }
   function recallOutfit() {
     try {
@@ -172,6 +187,7 @@
     if (!t) return h + form + '<p class="note">Ưu tiên đồ chưa mặc hoặc ít mặc. Quần, váy, áo khoác có thể mặc lại một lần, cả chuyến chỉ mang 1 đôi giày và 1 túi, chuyến sau đổi cái khác.</p>';
     const now = today(), asked = (t.want || []).map(byId).filter(Boolean), out = asked.filter(i => !t.days.some(d => d.ids.includes(i.id)));
     if (asked.length) h += `<p class="note">Soạn quanh: ${asked.map(i => esc(i.name || R.CATS[i.cat])).join(', ')}</p>`;
+    if (wantChanged(t)) h += `<div class="remind"><span>Món muốn mang đã đổi, lịch dưới đây chưa theo.</span><button data-act="t-plan">Soạn lại</button></div>`;
     if (out.length) h += `<p class="warn">Chưa xếp được: ${out.map(i => esc(i.name || R.CATS[i.cat])).join(', ')}. Thử thêm ngày hoặc bớt món đã chọn.</p>`;
     h += `<h2>Lịch mặc</h2><div class="days">${t.days.map((d, n) => {
       const its = d.ids.map(byId).filter(Boolean), date = T.dateAdd(t.start, n);
@@ -537,7 +553,7 @@
         case 'want-pick': { const y = sheet.scrollTop; if (state.wantTrip) toggleTrip(byId(id)); else { toggleWant(byId(id)); state.outfit = null; } wantSheet(); sheet.scrollTop = y; render(); break; }
         case 'want-off': if (v === 'trip') { state.tripForm.want = state.tripForm.want.filter(x => x !== id); state.tripOpen = true; render(); break; }
           setWant(state.want.filter(x => x !== id)); state.outfit = null; render(); break;
-        case 'want-go': sheet.close(); if (state.wantTrip) break; suggest(); render(); window.scrollTo(0, 0); break;
+        case 'want-go': sheet.close(); suggest(); render(); window.scrollTo(0, 0); break;
         case 'again': suggest(); render(); break;
         case 'build':
           setWant([id || draft.id]); if (sheet.open) sheet.close();
@@ -595,8 +611,7 @@
         case 'trip': {
           const t = state.trip && today() <= tripEnd(state.trip) ? state.trip : null;
           if (!t) saveTrip(null);
-          state.tripForm = t ? { start: t.start, days: t.days.length, beach: t.days.filter(d => d.type === 'beach').length, place: t.place, want: (t.want || []).filter(byId) } : { start: dayOff(1), days: 5, beach: 0, place: 'mild', want: [] };
-          state.tripOpen = false;
+          openTripForm(t);
           state.tab = 'trip'; render(); window.scrollTo(0, 0); break;
         }
         case 't-back': state.tab = 'today'; render(); window.scrollTo(0, 0); break;
@@ -610,7 +625,8 @@
           const past = (state.trip ? [carried(state.trip)] : []).concat(readPast().filter(x => x.start !== state.trip?.start).map(x => x.ids));
           const days = T.plan(allLooks(), data.items, data.log, shape, { rejected: readRejected(), past, must: f.want.map(byId).filter(Boolean) });
           if (!days.some(d => d.ids.length)) return toast('Tủ chưa đủ đồ để soạn');
-          saveTrip({ start: f.start, place: f.place, days, checked: [], want: f.want.slice() }); state.tripOpen = false; state.tripSeen.clear(); state.tripAuto.clear(); render(); window.scrollTo(0, 0); break;
+          saveTrip({ start: f.start, place: f.place, days, checked: [], want: f.want.slice() }); state.tripOpen = false; state.formFor = f.start + days.length;
+          if (sheet.open) sheet.close(); state.tripSeen.clear(); state.tripAuto.clear(); render(); window.scrollTo(0, 0); break;
         }
         case 't-day': state.tripSeen.clear(); state.tripAuto.clear(); daySheet(Number(v)); break;
         case 't-swap': changeDay(state.tripDay); break;
@@ -622,7 +638,7 @@
           else { const e = { id: key, date: T.dateAdd(state.trip.start, n), itemIds: state.trip.days[n].ids }; await DB.put('log', e); data.log.push(e); }
           sheet.close(); render(); toast(isWorn(n) ? 'Đã ghi là đã mặc' : 'Đã bỏ dấu'); break;
         }
-        case 't-del': if (!confirmTap(btn, 'Bấm lần nữa để xoá')) return; saveTrip(null); state.tab = 'today'; render(); window.scrollTo(0, 0); break;
+        case 't-del': if (!confirmTap(btn, 'Bấm lần nữa để xoá')) return; saveTrip(null); state.tripForm = null; state.tab = 'today'; render(); window.scrollTo(0, 0); break;
         case 'add-cos': cosForm(); break;
         case 'edit-cos': cosForm(data.cosmetics.find(c => c.id === id)); break;
         case 'c-type': cdraft.type = v; drawCosForm(); break;

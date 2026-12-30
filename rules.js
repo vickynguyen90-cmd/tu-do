@@ -57,8 +57,11 @@
 
   // Đồ đã nhập chưa gắn "Đi biển", nên lấy đồ du lịch rồi bỏ những món không hợp ra biển.
   const NOT_BEACH = /^jean|hoodie|tay dài|khoác|blazer|túi hộp|tote|chạy bộ|cao gót|hở gót/i;
+  // Đi du lịch, đi biển thì không mặc sơ mi, trừ khi tự chọn.
+  const tripShirt = (i, occasion) => i.cat === 'top' && ['travel', 'beach'].includes(occasion) && /sơ mi/i.test(i.name || '');
   function fitsOccasion(i, occasion) {
     const occ = i.occasions || [];
+    if (tripShirt(i, occasion)) return false;
     if (/cardigan len/i.test(i.name || '')) return occasion === 'beach';
     if (!occ.length || occ.includes(occasion)) return true;
     return occasion === 'beach' && (/cardigan len|cói/i.test(i.name || '') || (occ.includes('travel') && !NOT_BEACH.test(i.name || '')));
@@ -202,7 +205,7 @@
     const isMust = i => musts.includes(i);
     const extras = musts.filter(i => !['top', 'bottom', 'shoes'].includes(i.cat));
     // Cardigan len kem chỉ mặc đi biển. Đi biển thì chỉ lấy đồ hợp biển.
-    const ready = allItems.filter(i => isMust(i) || (!(ctx.place === 'hot' && i.cat === 'top' && /hoodie|tay dài/i.test(i.name || '')) && restLeft(i, lastWorn, today) === 0 && (ctx.occasion === 'beach' ? beachOk(i) : !/cardigan len/i.test(i.name || ''))));
+    const ready = allItems.filter(i => isMust(i) || (!tripShirt(i, ctx.occasion) && !(ctx.place === 'hot' && i.cat === 'top' && /hoodie|tay dài/i.test(i.name || '')) && restLeft(i, lastWorn, today) === 0 && (ctx.occasion === 'beach' ? beachOk(i) : !/cardigan len/i.test(i.name || ''))));
     // Món càng lâu chưa mặc càng được cộng điểm, tối đa 3.
     const fresh = items => 3 * items.reduce((a, i) => { const d = idleDays(i, lastWorn, today); return a + (d === null ? 1 : Math.min(d, FORGOTTEN_DAYS) / FORGOTTEN_DAYS); }, 0) / Math.max(1, items.length);
     const strict = ['black', 'white', 'pastel'].includes(ctx.dresscode);
@@ -360,6 +363,6 @@
     return { tone, level, picks: out };
   }
 
-  const api = { harmonious, shoeBlocked, fitsOccasion, shoeBlocked, colorCount, isBlazer, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
+  const api = { tripShirt, harmonious, shoeBlocked, fitsOccasion, shoeBlocked, colorCount, isBlazer, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

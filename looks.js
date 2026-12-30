@@ -10,7 +10,7 @@
     {"id":"p5","occ":["work"],"ids":["f-20261229150405","f-20261229135756","f-20261229144156","f-20261229151732","f-20261229152848"],"note":"Khoác blazer hờ trên vai"},
     {"id":"p6","occ":["cafe"],"ids":["f-20261229150401","f-20261229140028","f-20261229141835","f-20261229152036","f-20261229140249"],"note":"Áo ôm bỏ trong, quần rộng cạp cao"},
     {"id":"p7","occ":["cafe"],"ids":["f-20261229143325","f-20261229140820","f-20261229143231","f-20261229144915","f-20261229150808"],"note":"Sơ vin một góc, vớ ngắn lộ cổ chân"},
-    {"id":"p8","occ":["cafe","travel","beach"],"ids":["f-20261229140229","f-20261229142818","f-20261229144513","f-20261229152036","f-20261229140753"],"note":"Sơ vin gọn, mở 2 nút, xắn tay"},
+    {"id":"p8","occ":["cafe"],"ids":["f-20261229140229","f-20261229142818","f-20261229144513","f-20261229152036","f-20261229140753"],"note":"Sơ vin gọn, mở 2 nút, xắn tay"},
     {"id":"p9","occ":["date","cafe"],"ids":["f-20261229142958","f-20261229145631","f-20261229150617","f-20261229151732","f-20261229152848"],"note":"Sơ vin, áo jean khoác hờ trên vai"},
     {"id":"p10","occ":["party"],"ids":["f-20261229152123","f-20261229144241","f-20261229141903","f-20261229151135"],"note":"Blazer khoác vai, tóc búi thấp"},
     {"id":"p11","occ":["cafe","travel"],"ids":["f-20261229135920","f-20261229140114","f-20261229141835","f-20261229151702"],"note":"Sơ vin một góc trước, xắn gọn tay áo"},
@@ -40,7 +40,7 @@
     {"id":"p35","occ":["beach"],"ids":["f-20261229150401","f-20261229135756","f-20261229144513","f-20261229140753"],"note":"Bỏ áo vào cạp, để tà váy bay"},
     {"id":"p36","occ":["beach"],"ids":["f-20261229135843","f-20261229142818","f-20261229141835","f-20261229140753"],"note":"Sơ vin một góc trước"},
     {"id":"p37","occ":["beach"],"ids":["f-20261229150447","f-20261229151908","f-20261229144720","f-20261229144513","f-20261229140753"],"note":"Cardigan khoác hờ, đội nón cói"},
-    {"id":"p38","occ":["travel","cafe"],"ids":["f-20261229140229","f-20261229140028","f-20261229144513","f-20261229152036","f-20261229140249"],"note":"Sơ vin gọn, mở 1 nút, xắn tay"},
+    {"id":"p38","occ":["cafe"],"ids":["f-20261229140229","f-20261229140028","f-20261229144513","f-20261229152036","f-20261229140249"],"note":"Sơ vin gọn, mở 1 nút, xắn tay"},
     {"id":"p39","occ":["travel"],"ids":["f-20261229150405","f-20261229135756","f-20261229144513","f-20261229152036"],"note":"Bỏ áo vào cạp cho gọn eo"},
     {"id":"p40","occ":["travel","cafe"],"ids":["f-20261229135920","f-20261229135756","f-20261229141835","f-20261229151702"],"note":"Sơ vin một góc trước, áo và túi cùng tông rêu"},
     {"id":"p41","occ":["travel","cafe"],"ids":["f-20261229145031","f-20261229140004","f-20261229150617","f-20261229141835","f-tui-kep-nach-caro-be"],"note":"Áo jean để mở, đẩy tay lên"},
@@ -64,7 +64,7 @@
     {"id":"p59","occ":["cafe"],"ids":["f-20261229140229","f-quan-tay-xanh-reu","f-20261229144513","f-20261229151702"],"note":"Sơ vin gọn, mở 2 nút, xắn tay"},
     {"id":"p60","occ":["cafe","travel"],"ids":["f-20261229145031","f-short-kaki-kem","f-20261229145233","f-20261229141835","f-20261229152036"],"note":"Bỏ áo vào cạp, blazer để mở dài qua hông","keepCoat":true},
     {"id":"p61","occ":["cafe","travel"],"ids":["f-20261229150412","f-short-kaki-kem","f-20261229145233","f-20261229143231","f-tui-kep-nach-caro-be"],"note":"Bỏ áo vào cạp, blazer để mở cho thấy cả dải áo đen","keepCoat":true},
-    {"id":"p62","occ":["beach","travel"],"ids":["f-20261229140229","f-20261229135756","f-20261229144513","f-20261229140753"],"note":"Sơ vin gọn, mở 2 nút, xắn tay"},
+    {"id":"p62","occ":["beach","travel"],"ids":["f-20261229135843","f-20261229135756","f-20261229144513","f-20261229140753"],"note":"Bỏ áo vào váy cho rõ eo, mở 1 nút"},
     {"id":"p63","occ":["cafe","travel"],"ids":["f-20261229152348","f-20261229144626","f-20261229143236","f-tui-deo-cheo-xam"],"note":"Kéo gấu hoodie lên ngang eo, túi đeo chéo"},
     {"id":"p64","occ":["cafe","travel"],"ids":["f-20261229152450","f-20261229151908","f-20261229143231","f-tui-deo-cheo-xam"],"note":"Bỏ áo vào váy, túi đeo chéo"},
     {"id":"p65","occ":["work"],"ids":["f-20261229140229","f-20261229143823","f-20261229141903","f-20261229151135","f-20261229140304"],"note":"Sơ vin gọn, mở 2 nút, ống quần chạm mu giày"},
@@ -86,7 +86,7 @@
     {"id":"p81","occ":["cafe","date"],"ids":["f-20261229153640","f-20261229150617","f-20261229144513","f-tui-kep-nach-caro-be"],"note":"Áo jean khoác mở để tạo eo"},
     {"id":"p82","occ":["cafe","date"],"ids":["f-20261229150412","f-20261229140820","f-20261229150617","f-20261229143231","f-tui-tram-den-xich"],"note":"Nguyên cây jean, áo bỏ trong, khoác để mở"},
     {"id":"p83","occ":["cafe","date"],"ids":["f-20261229145031","f-20261229140820","f-20261229145233","f-20261229144513","f-20261229152036"],"note":"Bỏ áo vào váy, blazer để mở"},
-    {"id":"p84","occ":["cafe","travel"],"ids":["f-20261229140229","f-20261229140004","f-20261229144513","f-tui-kep-nach-caro-be"],"note":"Sơ vin gọn, mở 2 nút, xắn tay"},
+    {"id":"p84","occ":["cafe"],"ids":["f-20261229140229","f-20261229140004","f-20261229144513","f-tui-kep-nach-caro-be"],"note":"Sơ vin gọn, mở 2 nút, xắn tay"},
     {"id":"p85","occ":["cafe","travel"],"ids":["f-20261229135843","f-20261229140028","f-20261229141835","f-tui-kep-nach-caro-be"],"note":"Sơ vin gọn, xanh nhạt nối liền trên dưới"},
     {"id":"p86","occ":["cafe"],"ids":["f-20261229145427","f-20261229140028","f-20261229144513","f-tui-kep-nach-caro-be"],"note":"Sơ vin vạt trước, mở nút cổ"},
     {"id":"p87","occ":["cafe"],"ids":["f-20261229152515","f-20261229140028","f-20261229142323","f-tui-tram-den-xich"],"note":"Bỏ áo trong quần, giày cao cho dài chân"},
@@ -137,6 +137,7 @@
         if (shoe && (!!shoe.needsSocks !== socks || R.shoeBlocked(shoe, ctx.occasion))) continue;
         if (!R.harmonious(its) || R.ruleWarnings(its, ctx).length) continue;
       }
+      if (its.some(i => !isMust(i) && R.tripShirt(i, ctx.occasion))) continue;
       if (its.some(i => !isMust(i) && R.restLeft(i, worn, today) > 0)) continue;
       if (ctx.place === 'hot' && look.keepCoat && !musts.some(i => i.cat === 'coat')) continue; // bộ này bỏ áo khoác thì không còn đẹp
       if (ctx.place === 'hot' && ctx.occasion !== 'beach' && !its.some(R.isStraps)) its = its.filter(i => i.cat !== 'coat' || isMust(i));
