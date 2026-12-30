@@ -88,11 +88,13 @@
 
   // Đồ ngắn thì cần áo gọn và vớ thấp; short sáng màu hay quần ống ôm cần áo khoác dài để mở; váy bèo cần áo sáng.
   const isShortBottom = i => i.cat === 'bottom' && (isShorts(i) || named(i, /ngắn|hoa nhí/i));
-  const highSocks = i => i.cat === 'socks' && named(i, /cổ cao/i);
+  const highSocks = i => i.cat === 'socks' && named(i, /cổ cao|sọc|vớ hồng|vớ đen/i);
   function shapeScore(items) {
     const b = items.find(i => i.cat === 'bottom'), t = items.find(i => i.cat === 'top'), coat = items.find(i => i.cat === 'coat');
     if (!b) return 0;
     let s = 0;
+    // Quai cổ chân cắt ngang chân, đi với đồ ngắn hay váy bút chì thì né.
+    if ((isShortBottom(b) || named(b, /bút chì/i)) && items.some(i => i.cat === 'shoes' && named(i, /sandal cao gót/i))) s -= 3;
     if (t && isShortBottom(b) && named(t, /hoodie/i)) s -= 3;
     if (named(b, /short kaki|quần tây xanh rêu/i) && !(coat && isBlazer(coat))) s -= 3;
     if (t && named(b, /hoa nhí/i) && isDark(t)) s -= 3;
@@ -111,6 +113,7 @@
     else if (top && bottom) {
       if (named(top, /hoodie/i)) notes.push('Kéo gấu hoodie lên ngang eo, đẩy tay áo lên cho đỡ nặng.');
       else if (named(top, /sơ mi/i)) notes.push(`Sơ vin gọn cả vạt, xắn tay tới khuỷu, mở ${drapeOf(top) === 'flowy' ? 2 : 1} nút trên.`);
+      else if (isShortBottom(bottom)) notes.push('Sơ vin gọn cho cạp nằm cao, đừng để áo che mất quần hay váy.');
       else if (fitOf(top) === 'fitted') notes.push('Bỏ áo vào trong cạp để khoe eo.');
       else if (fitOf(bottom) === 'loose') notes.push('Sơ vin gọn để phần dưới rộng không nuốt dáng.');
       else notes.push('Sơ vin một góc trước, phần sau để buông.');
@@ -119,7 +122,7 @@
     if (belt && !bottom?.onePiece) notes.push('Đeo thắt lưng lộ ra để chia eo, chân trông dài hơn.');
     if (coat) notes.push(named(coat, /blazer/i) ? (targetLevel(ctx) >= 3 ? 'Blazer khoác hờ trên vai cho sang.' : 'Đẩy tay blazer lên, để mở không cài.')
       : named(coat, /cardigan/i) ? 'Cài một nút giữa hoặc buộc hờ cardigan lên vai.' : 'Để khoác mở hoặc kéo khoá nửa, lộ lớp áo trong.');
-    if (shoes && items.some(i => i.cat === 'socks')) notes.push('Kéo vớ lên cho lộ cổ vớ, lặp lại một màu trên người càng hay.');
+    if (shoes && items.some(i => i.cat === 'socks')) notes.push(bottom && isShortBottom(bottom) ? 'Vớ để thật thấp hoặc mang vớ ẩn, chân nhìn liền và dài hơn.' : 'Kéo vớ lên cho lộ cổ vớ, lặp lại một màu trên người càng hay.');
     if (shoes && named(shoes, /cao gót|hở gót/i) && bottom && fitOf(bottom) === 'loose') notes.push('Ống hoặc tà dài vừa chạm mu giày.');
     return notes;
   }
