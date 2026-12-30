@@ -26,7 +26,7 @@
     {"id":"p21","occ":["work"],"ids":["f-20261229152541","f-20261229145357","f-20261229144156","f-20261229141903","f-20261229152848"],"note":"Sơ vin hờ cho lụa chùng nhẹ"},
     {"id":"p22","occ":["cafe"],"ids":["f-20261229152229","f-20261229140004","f-20261229141835","f-20261229151135"],"note":"Sơ vin một góc trước"},
     {"id":"p23","occ":["cafe","travel"],"ids":["f-20261229152327","f-20261229144635","f-20261229141835","f-20261229150834"],"note":"Hoodie buông, vớ sọc kéo cao"},
-    {"id":"p24","occ":["cafe","travel","home"],"ids":["f-20261229152348","f-20261229143847","f-20261229140708","f-20261229150808"],"note":"Để hoodie buông, kéo tay áo lên chút"},
+    {"id":"p24","occ":["cafe","travel"],"ids":["f-20261229152348","f-20261229143847","f-20261229140708","f-20261229150808"],"note":"Để hoodie buông, kéo tay áo lên chút"},
     {"id":"p25","occ":["cafe"],"ids":["f-20261229152450","f-20261229144626","f-20261229143231","f-20261229151135","f-20261229150821"],"note":"Bỏ áo vào váy, vớ hồng ăn với chữ trên áo"},
     {"id":"p26","occ":["work"],"ids":["f-20261229152515","f-20261229135756","f-20261229151732","f-20261229151103","f-20261229140304"],"note":"Bỏ áo vào váy, thắt lưng đen làm điểm nhấn"},
     {"id":"p27","occ":["work"],"ids":["f-20261229135843","f-20261229143823","f-20261229141903","f-20261229152848"],"note":"Bỏ áo trong quần cạp cao"},
@@ -46,14 +46,14 @@
     {"id":"p41","occ":["travel","cafe"],"ids":["f-20261229145031","f-20261229140004","f-20261229150617","f-20261229141835","f-20261229151103"],"note":"Áo jean để mở, đẩy tay lên"},
     {"id":"p42","occ":["travel","cafe"],"ids":["f-20261229150401","f-20261229151908","f-20261229143231","f-20261229152036"],"note":"Bỏ áo vào váy, nâu đi hồng cho ngọt vừa đủ"},
     {"id":"p43","occ":["travel"],"ids":["f-20261229135843","f-20261229135756","f-20261229143231","f-20261229152036"],"note":"Sơ vin hờ, mở 1 nút"},
-    {"id":"p44","occ":["home"],"ids":["f-20261229135928","f-20261229143847"],"note":"Buông áo cho thoải mái"},
-    {"id":"p45","occ":["home"],"ids":["f-20261229135843","f-20261229142818"],"note":"Sơ vin hờ một góc hoặc để buông"},
-    {"id":"p46","occ":["home"],"ids":["f-20261229150401","f-20261229135756"],"note":"Có khách ghé vẫn gọn gàng"},
-    {"id":"p47","occ":["home"],"ids":["f-20261229135920","f-20261229140028"],"note":"Sơ vin một góc trước"},
-    {"id":"p48","occ":["home"],"ids":["f-20261229135843","f-20261229151908"],"note":"Bỏ áo vào váy, để váy bay tự nhiên"},
-    {"id":"p49","occ":["home"],"ids":["f-20261229152450","f-20261229140820"],"note":"Buông áo, xắn nhẹ tay áo"},
-    {"id":"p50","occ":["home"],"ids":["f-20261229142726","f-20261229144849"],"note":"Áo buông, xắn gấu quần"},
-    {"id":"p51","occ":["home"],"ids":["f-20261229152327","f-20261229140114","f-20261229150758"],"note":"Hoodie buông, vớ kéo cao"},
+    {"id":"p44","occ":["cafe"],"ids":["f-20261229135928","f-20261229143847","f-20261229141835","f-20261229152036"],"note":"Sơ vin một góc trước, xắn nhẹ tay áo"},
+    {"id":"p45","occ":["cafe","travel"],"ids":["f-20261229135843","f-20261229142818","f-20261229143231","f-20261229151135"],"note":"Sơ vin một góc, mở 1 nút"},
+    {"id":"p46","occ":["cafe","travel"],"ids":["f-20261229150401","f-20261229135756","f-20261229144513","f-20261229152036"],"note":"Bỏ áo vào cạp cho gọn eo"},
+    {"id":"p47","occ":["cafe","travel"],"ids":["f-20261229135920","f-20261229140028","f-20261229144513","f-20261229152036","f-20261229140249"],"note":"Sơ vin trước, thắt lưng nâu ăn với túi"},
+    {"id":"p48","occ":["cafe","travel"],"ids":["f-20261229135843","f-20261229151908","f-20261229143231","f-20261229151135"],"note":"Bỏ áo vào váy, để váy bay tự nhiên"},
+    {"id":"p49","occ":["cafe"],"ids":["f-20261229152450","f-20261229140820","f-20261229143236","f-20261229150808","f-20261229151135"],"note":"Sơ vin gọn, giày hồng ăn với chữ trên áo"},
+    {"id":"p50","occ":["travel","cafe"],"ids":["f-20261229142726","f-20261229144849","f-20261229141835","f-20261229152036"],"note":"Áo buông, xắn gấu quần"},
+    {"id":"p51","occ":["cafe","travel"],"ids":["f-20261229152327","f-20261229140114","f-20261229141835","f-20261229150758","f-20261229151103"],"note":"Hoodie buông, đẩy tay áo lên"},
     {"id":"p52","occ":["party"],"ids":["f-20261229140229","f-20261229145631","f-20261229141903","f-20261229151135"],"note":"Sơ vin, mở 2 nút cho nhẹ phần cổ"},
     {"id":"p53","occ":["party","date"],"ids":["f-20261229152541","f-20261229145631","f-20261229144241","f-20261229142323","f-20261229151135"],"note":"Blazer khoác hờ trên vai"},
     {"id":"p54","occ":["party"],"ids":["f-20261229153640","f-20261229144156","f-20261229151732","f-20261229152848"],"note":"Blazer khoác vai, mint ăn với túi"},
@@ -79,7 +79,7 @@
       // Mất áo, quần hoặc giày thì bộ không còn dùng được; mất túi, phụ kiện thì bỏ qua.
       if (look.ids.some((id, k) => !its[k] && k < 2)) continue;
       its = its.filter(Boolean);
-      if ((ctx.occasion !== 'home' && !its.some(i => i.cat === 'shoes')) || !its.some(i => i.cat === 'bottom')) continue;
+      if (!its.some(i => i.cat === 'shoes') || !its.some(i => i.cat === 'bottom')) continue;
       if (must && !its.includes(must)) continue;
       if (its.some(i => i !== must && R.restLeft(i, worn, today) > 0)) continue;
       if (ctx.place === 'hot' && ctx.occasion !== 'beach' && !its.some(R.isStraps)) its = its.filter(i => i.cat !== 'coat');
@@ -91,7 +91,7 @@
       const fresh = its.reduce((a, i) => { const d = R.idleDays(i, worn, today); return a + (d === null ? 1 : Math.min(d, R.FORGOTTEN_DAYS) / R.FORGOTTEN_DAYS); }, 0) / its.length;
       list.push({ look, items: its, weight: Math.exp(3 * fresh) * cosy });
     }
-    if (ctx.place === 'cold') { const warm = list.filter(c => c.items.some(i => i.cat === 'coat' || (ctx.occasion === 'home' && /hoodie/i.test(i.name || '')))); if (!warm.length) return null; list.splice(0, list.length, ...warm); }
+    if (ctx.place === 'cold') { const warm = list.filter(c => c.items.some(i => i.cat === 'coat')); if (!warm.length) return null; list.splice(0, list.length, ...warm); }
     if (!list.length) return null;
     let pool = list.filter(c => !seen.has(c.look.id));
     if (!pool.length) { list.forEach(c => seen.delete(c.look.id)); pool = list; }

@@ -10,7 +10,9 @@
     outfit: null, makeup: null, showFilter: false, seen: new Set(), seenLooks: new Set(), must: null,
   };
 
-  function readCtx() { try { return JSON.parse(localStorage.getItem('ctx')) || {}; } catch { return {}; } }
+  // Dịp đã bỏ (Ở nhà) thì chuyển về Cà phê.
+  function okCtx(c) { return c.occasion && !R.OCCASIONS[c.occasion] ? { ...c, occasion: 'cafe' } : c; }
+  function readCtx() { try { return okCtx(JSON.parse(localStorage.getItem('ctx')) || {}); } catch { return {}; } }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
@@ -57,7 +59,7 @@
   const circles = (map, current, act) => `<div class="circles">${Object.entries(map).map(([k, v]) =>
     `<button type="button" data-act="${act}" data-v="${k}" aria-pressed="${current === k}"><i>${icon(k)}</i>${esc(v)}</button>`).join('')}</div>`;
   const header = (small, title) => `<header><span>${esc(small)}</span><h1>${esc(title)}</h1></header>`;
-  const SHORT_OCC = { work: 'Đi làm', cafe: 'Cà phê', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', beach: 'Đi biển', home: 'Ở nhà' };
+  const SHORT_OCC = { work: 'Đi làm', cafe: 'Cà phê', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', beach: 'Đi biển' };
   const dateLine = () => new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
 
   // Ngày lệch so với hôm nay, theo giờ trên máy.
@@ -174,7 +176,7 @@
       .map(i => safeImg(i.photo) ? `<img src="${safeImg(i.photo)}" alt="${esc(i.name)}">` : dot(R.COLORS[i.color]?.[1])).join('');
     return `${header('Lookbook của bạn', 'Đã lưu')}
       ${data.saved.length ? `<div class="looks">${data.saved.map(s => `<div><button type="button" class="cover" data-act="use-saved" data-id="${esc(s.id)}" aria-label="Xem ${names(s.itemIds)}">${cover(s.itemIds)}</button>
-        <div class="cap"><span>${esc(SHORT_OCC[s.ctx?.occasion] || '')}</span><button class="danger" data-act="del-saved" data-id="${esc(s.id)}">Xoá</button></div></div>`).join('')}</div>` : '<p class="note">Chưa lưu bộ nào. Ở màn Hôm nay, bấm hình dấu trang để lưu.</p>'}
+        <div class="cap"><span>${esc(SHORT_OCC[okCtx(s.ctx || {}).occasion] || '')}</span><button class="danger" data-act="del-saved" data-id="${esc(s.id)}">Xoá</button></div></div>`).join('')}</div>` : '<p class="note">Chưa lưu bộ nào. Ở màn Hôm nay, bấm hình dấu trang để lưu.</p>'}
       ${readRejected().size ? `<div class="row"><button data-act="unreject">Hiện lại ${readRejected().size} bộ đã bỏ</button></div>` : ''}
       <details><summary>Đã mặc gần đây</summary>${log.map(e => `<div class="line"><span style="flex:1"><b>${viDate(e.date)}</b><br>${names(e.itemIds)}</span>
         <button class="danger" data-act="del-log" data-id="${esc(e.id)}">Bỏ</button></div>`).join('') || '<p class="note">Chưa có.</p>'}</details>
@@ -190,7 +192,7 @@
   const savedNote = s => s.note || L.lookOf(s.itemIds)?.note || '';
   function suggest() {
     // Ưu tiên bộ phối sẵn và bộ bạn đã lưu; không có bộ hợp mới để app tự ghép.
-    const mine = data.saved.map(s => ({ id: 's' + s.id, occ: [s.ctx?.occasion], ids: s.itemIds, note: savedNote(s) }))
+    const mine = data.saved.map(s => ({ id: 's' + s.id, occ: [okCtx(s.ctx || {}).occasion], ids: s.itemIds, note: savedNote(s) }))
       .filter(m => !L.lookOf(m.ids)?.occ.includes(m.occ[0])); // trùng bộ phối sẵn thì thôi, khỏi ra gấp đôi
     const all = L.LOOKS.concat(mine), rejected = readRejected();
     const fresh = state.must ? null : L.tryNew(all, data.items, data.log, state.ctx, today(), { rejected, seen: state.seen });
@@ -448,7 +450,7 @@
         case 'use-saved': {
           const s = data.saved.find(x => x.id === id);
           state.must = null; state.outfit = { ids: s.itemIds.filter(byId), missing: [], look: 's' + s.id, note: savedNote(s) };
-          Object.assign(state.ctx, s.ctx); mix(false); state.tab = 'today'; render(); window.scrollTo(0, 0); break;
+          Object.assign(state.ctx, okCtx(s.ctx || {})); mix(false); state.tab = 'today'; render(); window.scrollTo(0, 0); break;
         }
         case 'del-saved': case 'del-log': {
           if (!confirmTap(btn, 'Chắc?')) return;

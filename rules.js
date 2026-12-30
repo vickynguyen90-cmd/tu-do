@@ -17,7 +17,7 @@
     multi: ['Nhiều màu', '#b9a7c9', 'multi'],
   };
 
-  const OCCASIONS = { work: 'Đi làm', cafe: 'Cà phê, shopping', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', beach: 'Đi biển', home: 'Ở nhà' };
+  const OCCASIONS = { work: 'Đi làm', cafe: 'Cà phê, shopping', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', beach: 'Đi biển' };
   const PLACES = { mild: 'Bình thường', ac: 'Phòng máy lạnh', hot: 'Ngoài trời nóng', cold: 'Trời lạnh' };
   const DRESSCODES = { free: 'Không có', smart: 'Smart casual', formal: 'Trang trọng', black: 'Tông đen', white: 'Tông trắng', pastel: 'Pastel', red: 'Có màu đỏ' };
   const OCCASION_LEVEL = { work: 2, cafe: 1, party: 3, date: 2, travel: 1, beach: 1, home: 1 };
