@@ -17,10 +17,10 @@
     multi: ['Nhiều màu', '#b9a7c9', 'multi'],
   };
 
-  const OCCASIONS = { work: 'Đi làm', cafe: 'Cà phê, shopping', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch, đi biển', home: 'Ở nhà' };
+  const OCCASIONS = { work: 'Đi làm', cafe: 'Cà phê, shopping', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', beach: 'Đi biển', home: 'Ở nhà' };
   const PLACES = { mild: 'Bình thường', ac: 'Phòng máy lạnh', hot: 'Ngoài trời nóng', cold: 'Trời lạnh' };
   const DRESSCODES = { free: 'Không có', smart: 'Smart casual', formal: 'Trang trọng', black: 'Tông đen', white: 'Tông trắng', pastel: 'Pastel', red: 'Có màu đỏ' };
-  const OCCASION_LEVEL = { work: 2, cafe: 1, party: 3, date: 2, travel: 1, home: 1 };
+  const OCCASION_LEVEL = { work: 2, cafe: 1, party: 3, date: 2, travel: 1, beach: 1, home: 1 };
 
   function dayNumber(s) { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
 
@@ -55,6 +55,15 @@
     return true;
   }
 
+  // Đồ đã nhập chưa gắn "Đi biển", nên lấy đồ du lịch rồi bỏ những món không hợp ra biển.
+  const NOT_BEACH = /^jean|hoodie|tay dài|khoác|blazer|túi hộp|tote|chạy bộ|cao gót|hở gót/i;
+  function fitsOccasion(i, occasion) {
+    const occ = i.occasions || [];
+    if (!occ.length || occ.includes(occasion)) return true;
+    return occasion === 'beach' && (/cardigan len|cói/i.test(i.name || '') || (occ.includes('travel') && !NOT_BEACH.test(i.name || '')));
+  }
+  const beachOk = i => (i.occasions || []).includes('beach') || /cardigan len|cói/i.test(i.name || '') || ((i.occasions || []).includes('travel') && !NOT_BEACH.test(i.name || ''));
+
   // Món nhập từ trước chưa có cờ thì nhận theo tên.
   const isShorts = i => i.cat === 'bottom' && (i.shorts ?? /(^|\s)(shorts?|quần đùi|quần soóc)(\s|$)/i.test(i.name || ''));
   const isStraps = i => (i.cat === 'top' || !!i.onePiece) && (i.straps ?? /(hai|2) dây/i.test(i.name || ''));
@@ -65,7 +74,7 @@
   const fitOf = i => i.fit ?? (named(i, /rộng|hoodie|tầng|blazer|khoác gió|khoác jean|túi hộp/i) ? 'loose' : named(i, /ba lỗ|hai dây|bút chì|ôm|croptop/i) ? 'fitted' : 'regular');
   const drapeOf = i => i.drape ?? (named(i, /rũ|rủ|lụa|voan|tầng/i) ? 'flowy' : named(i, /đứng|blazer|jean|tây/i) ? 'stiff' : 'soft');
   const isPatterned = i => ['top', 'bottom', 'coat'].includes(i.cat) && (i.pattern ?? (i.color === 'multi' || named(i, /(^|\s)(in|hoa|sọc|kẻ|mickey|donald|chữ|xí ngầu)(\s|$)/i)));
-  const shoeBlocked = (i, occasion) => i.cat === 'shoes' && ((['work', 'party'].includes(occasion) && named(i, /chạy bộ|giày lỗ/i)) || (occasion === 'travel' && named(i, /cao gót|hở gót/i)));
+  const shoeBlocked = (i, occasion) => i.cat === 'shoes' && ((['work', 'party'].includes(occasion) && named(i, /chạy bộ|giày lỗ/i)) || (['travel', 'beach'].includes(occasion) && named(i, /cao gót|hở gót/i)));
   const colorCount = items => new Set(items.filter(i => i.cat !== 'socks').map(i => i.color)).size;
   const harmonious = items => colorCount(items) <= 3 && items.filter(isPatterned).length <= 1;
   const accKind = i => named(i, /thắt lưng/i) ? 'belt' : named(i, /nón|mũ/i) ? 'hat' : 'other';
@@ -146,7 +155,8 @@
     if (ctx.occasion === 'cafe' && ctx.dresscode === 'free' && /blazer/i.test(item.name || '')) return 2;
     let s = -2 * Math.abs((item.formality || 2) - targetLevel(ctx));
     const occ = item.occasions || [];
-    if (occ.length) s += occ.includes(ctx.occasion) ? 2 : -2;
+    if (occ.length) s += fitsOccasion(item, ctx.occasion) ? 2 : -2;
+    if (ctx.occasion === 'beach' && /cardigan len|cói/i.test(item.name || '')) s += 2;
     return s;
   }
 
@@ -171,8 +181,8 @@
     const seen = opts.seen || new Set();
     const lastWorn = lastWornMap(log);
     const must = opts.must || null; // món người dùng muốn phối quanh, giữ kể cả khi đang nghỉ
-    // Cardigan len kem chỉ mặc đi biển.
-    const ready = allItems.filter(i => i === must || (restLeft(i, lastWorn, today) === 0 && (ctx.occasion === 'travel' || !/cardigan len/i.test(i.name || ''))));
+    // Cardigan len kem chỉ mặc đi biển. Đi biển thì chỉ lấy đồ hợp biển.
+    const ready = allItems.filter(i => i === must || (restLeft(i, lastWorn, today) === 0 && (ctx.occasion === 'beach' ? beachOk(i) : !/cardigan len/i.test(i.name || ''))));
     // Món càng lâu chưa mặc càng được cộng điểm, tối đa 3.
     const fresh = items => 3 * items.reduce((a, i) => { const d = idleDays(i, lastWorn, today); return a + (d === null ? 1 : Math.min(d, FORGOTTEN_DAYS) / FORGOTTEN_DAYS); }, 0) / Math.max(1, items.length);
     const strict = ['black', 'white', 'pastel'].includes(ctx.dresscode);
@@ -259,7 +269,7 @@
     }
     if (needsCoat(ctx) || items.some(isStraps)) add('coat');
     else if (layering && !over && ctx.place !== 'hot' && !has('coat')) { const c = best('coat', false, coatOk); if (c) items.push(c); }
-    if (items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
+    if (ctx.occasion !== 'beach' && items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
     if (ctx.occasion !== 'home' && !has('bag')) { const bag = best('bag'); if (bag) items.push(bag); }
     const beltOk = i => !hatBlocked(i, ctx.occasion) && (accKind(i) !== 'belt' || !items.some(b => b.cat === 'bottom' && named(b, /túi hộp/i)));
     const acc = items.find(i => i.cat === 'acc') || best('acc', false, beltOk); if (acc && !items.includes(acc)) items.push(acc);
@@ -331,6 +341,6 @@
     return { tone, level, picks: out };
   }
 
-  const api = { CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
+  const api = { fitsOccasion, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

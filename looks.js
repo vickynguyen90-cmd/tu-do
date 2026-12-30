@@ -10,7 +10,7 @@
     {"id":"p5","occ":["work"],"ids":["f-20261229150405","f-20261229135756","f-20261229144156","f-20261229151732","f-20261229152848"],"note":"Khoác blazer hờ trên vai"},
     {"id":"p6","occ":["cafe"],"ids":["f-20261229150401","f-20261229140028","f-20261229141835","f-20261229152036","f-20261229140249"],"note":"Áo ôm bỏ trong, quần rộng cạp cao"},
     {"id":"p7","occ":["cafe"],"ids":["f-20261229143325","f-20261229140820","f-20261229143231","f-20261229144915","f-20261229150758"],"note":"Sơ vin một góc, vớ kéo cao"},
-    {"id":"p8","occ":["cafe","travel"],"ids":["f-20261229140229","f-20261229142818","f-20261229144513","f-20261229152036","f-20261229140753"],"note":"Mở 2 nút, sơ vin trước, buông sau"},
+    {"id":"p8","occ":["cafe","travel","beach"],"ids":["f-20261229140229","f-20261229142818","f-20261229144513","f-20261229152036","f-20261229140753"],"note":"Mở 2 nút, sơ vin trước, buông sau"},
     {"id":"p9","occ":["date","cafe"],"ids":["f-20261229142958","f-20261229145631","f-20261229150617","f-20261229151732","f-20261229152848"],"note":"Sơ vin, áo jean khoác hờ trên vai"},
     {"id":"p10","occ":["party"],"ids":["f-20261229152123","f-20261229144241","f-20261229141903","f-20261229151135"],"note":"Blazer khoác vai, tóc búi thấp"},
     {"id":"p11","occ":["cafe","travel"],"ids":["f-20261229135920","f-20261229140114","f-20261229141835","f-20261229151702"],"note":"Sơ vin một góc trước, xắn gọn tay áo"},
@@ -18,7 +18,7 @@
     {"id":"p13","occ":["cafe"],"ids":["f-20261229142726","f-20261229140004","f-20261229141835","f-20261229152036"],"note":"Sơ vin một góc cho thấy cạp quần"},
     {"id":"p14","occ":["travel","cafe"],"ids":["f-20261229143203","f-20261229140114","f-20261229144513","f-20261229152036"],"note":"Đẩy tay áo lên, sơ vin hờ phía trước"},
     {"id":"p15","occ":["travel"],"ids":["f-20261229143354","f-20261229144849","f-20261229142355","f-20261229151702","f-20261229151052"],"note":"Áo buông, đội nón lưỡi trai"},
-    {"id":"p16","occ":["cafe","travel"],"ids":["f-20261229143409","f-20261229145655","f-20261229143231","f-20261229151135"],"note":"Buộc hoặc sơ vin một góc để lộ eo váy"},
+    {"id":"p16","occ":["cafe","travel","beach"],"ids":["f-20261229143409","f-20261229145655","f-20261229143231","f-20261229151135"],"note":"Buộc hoặc sơ vin một góc để lộ eo váy"},
     {"id":"p17","occ":["cafe"],"ids":["f-20261229143420","f-20261229140820","f-20261229143236","f-20261229151135","f-20261229150808"],"note":"Sơ vin trọn, vớ ngắn"},
     {"id":"p18","occ":["date","party"],"ids":["f-20261229145035","f-20261229151908","f-20261229144342","f-20261229151732","f-20261229151135"],"note":"Blazer khoác hờ, để váy bay tự nhiên"},
     {"id":"p19","occ":["date","cafe"],"ids":["f-20261229150412","f-20261229145655","f-20261229142323","f-20261229152848"],"note":"Bỏ áo vào váy cho gọn phần trên"},
@@ -31,10 +31,15 @@
     {"id":"p26","occ":["work"],"ids":["f-20261229152515","f-20261229135756","f-20261229151732","f-20261229151103","f-20261229140304"],"note":"Bỏ áo vào váy, thắt lưng đen làm điểm nhấn"},
     {"id":"p27","occ":["work"],"ids":["f-20261229135843","f-20261229143823","f-20261229141903","f-20261229152848"],"note":"Bỏ áo trong quần cạp cao"},
     {"id":"p28","occ":["party","date"],"ids":["f-20261229153640","f-20261229141903","f-20261229152848"],"note":"Giữ đơn giản, thêm hoa tai nhỏ"},
-    {"id":"p29","occ":["travel"],"ids":["f-20261229145031","f-20261229135756","f-20261229144720","f-20261229144513","f-20261229140753"],"note":"Đi biển: cardigan mở, nón cói"},
+    {"id":"p29","occ":["beach"],"ids":["f-20261229145031","f-20261229135756","f-20261229144720","f-20261229144513","f-20261229140753"],"note":"Đi biển: cardigan mở, nón cói"},
     {"id":"p30","occ":["travel","cafe"],"ids":["f-20261229152450","f-20261229140028","f-20261229150658","f-20261229143236"],"note":"Khoác gió kéo khoá nửa"},
     {"id":"p31","occ":["travel"],"ids":["f-20261229143325","f-20261229144849","f-20261229150741","f-20261229140708","f-20261229151702"],"note":"Khoác gió để mở, đi bộ cả ngày cho thoải mái"},
     {"id":"p32","occ":["work","cafe"],"ids":["f-20261229142958","f-20261229140028","f-20261229144455","f-20261229141903","f-20261229151103"],"note":"Blazer để mở, quần jean cho đỡ cứng"},
+    {"id":"p33","occ":["beach"],"ids":["f-20261229142958","f-20261229135756","f-20261229144720","f-20261229144513","f-20261229140753"],"note":"Sơ vin hờ, cardigan khoác lỏng"},
+    {"id":"p34","occ":["beach"],"ids":["f-20261229145035","f-20261229145655","f-20261229143231","f-20261229140753"],"note":"Bỏ áo vào váy, đội nón cói"},
+    {"id":"p35","occ":["beach"],"ids":["f-20261229150401","f-20261229135756","f-20261229140708","f-20261229140753"],"note":"Bỏ áo vào cạp, đi giày lỗ lội cát"},
+    {"id":"p36","occ":["beach"],"ids":["f-20261229135843","f-20261229142818","f-20261229141835","f-20261229140753"],"note":"Sơ vin một góc trước"},
+    {"id":"p37","occ":["beach"],"ids":["f-20261229150447","f-20261229151908","f-20261229144720","f-20261229143231","f-20261229151702"],"note":"Cardigan khoác hờ, để váy bay"},
   ];
 
   // Chọn một bộ phối sẵn hợp lúc này. Trả null thì app tự ghép theo quy tắc.
@@ -53,7 +58,7 @@
       if (!its.some(i => i.cat === 'shoes') || !its.some(i => i.cat === 'bottom')) continue;
       if (must && !its.includes(must)) continue;
       if (its.some(i => i !== must && R.restLeft(i, worn, today) > 0)) continue;
-      if (ctx.place === 'hot' && !its.some(R.isStraps)) its = its.filter(i => i.cat !== 'coat');
+      if (ctx.place === 'hot' && ctx.occasion !== 'beach' && !its.some(R.isStraps)) its = its.filter(i => i.cat !== 'coat');
       // Bộ có món lâu chưa mặc thì được ưu tiên.
       const fresh = its.reduce((a, i) => { const d = R.idleDays(i, worn, today); return a + (d === null ? 1 : Math.min(d, R.FORGOTTEN_DAYS) / R.FORGOTTEN_DAYS); }, 0) / its.length;
       list.push({ look, items: its, weight: Math.exp(3 * fresh) });
@@ -77,7 +82,7 @@
     const rejected = opts.rejected || new Set(), worn = R.lastWornMap(log);
     const styled = new Set(looks.filter(l => !rejected.has(l.id)).flatMap(l => l.ids));
     const list = items.filter(i => MAIN.includes(i.cat) && i.photo && !styled.has(i.id)
-      && (!(i.occasions || []).length || i.occasions.includes(ctx.occasion)) && R.restLeft(i, worn, today) === 0);
+      && R.fitsOccasion(i, ctx.occasion) && R.restLeft(i, worn, today) === 0);
     for (let n = 0; n < 5 && list.length; n++) {
       const must = list.splice(Math.floor(rand() * list.length), 1)[0];
       const r = R.suggest(items, log, ctx, today, { must, seen: opts.seen, random: opts.random });
