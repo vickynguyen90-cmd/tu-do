@@ -41,8 +41,8 @@
     LUCKY = 'l-nars-136', MAC = 'l-mac-683', LAN = 'l-lancome-37', DGR = 'l-dg-do', DGB = 'l-dg-bong';
   const FULL = 'Cả môi, tán mềm viền bằng ngón tay', THIN = 'Cả môi, một lớp thật mỏng', INNER = 'Lòng môi, tán dần ra ngoài', MID = 'Giữa môi dưới, một chấm nhỏ', OVER = 'Cả môi, chấm chứ đừng miết';
   const LIP = [
-    ['lx1', 'Đất ấm môi bóng', 'warm', 2, ['work', 'cafe', 'date'], [[MAC, FULL, 'Màu nền đỏ gạch'], [AFT, MID, 'Cho môi bóng và đầy hơn']]],
-    ['lx2', 'Đất lòng đỏ', 'warm', 3, ['party', 'date'], [[MAC, FULL, 'Màu nền đỏ gạch, làm viền môi mềm'], [YSL, INNER, 'Điểm đỏ cam ở lòng môi, mặt sáng hơn']]],
+    ['lx1', 'Mocha môi bóng', 'warm', 2, ['work', 'cafe', 'date'], [[MAC, FULL, 'Màu nền hồng nâu dịu'], [AFT, MID, 'Cho môi bóng và đầy hơn']]],
+    ['lx2', 'Mocha lòng đỏ', 'warm', 3, ['party', 'date'], [[MAC, FULL, 'Màu nền hồng nâu, làm viền môi mềm'], [YSL, INNER, 'Điểm đỏ cam ở lòng môi, mặt sáng hơn']]],
     ['lx3', 'Hồng đất lòng dâu', 'cool', 2, ['work', 'cafe', 'date'], [[DIOR, THIN, 'Màu nền hồng đất, dịu cho đi làm'], [ROM, INNER, 'Thêm sắc hồng tươi ở lòng môi']]],
     ['lx4', 'Hồng đất căng mọng', 'cool', 1, ['work', 'cafe', 'travel'], [[DIOR, THIN, 'Màu nền hồng đất'], [LAN, OVER, 'Phủ bóng nhẹ, môi trông mọng']]],
     ['lx5', 'Rượu vang lòng đỏ', 'cool', 3, ['party', 'date'], [[LUCKY, FULL, 'Màu nền đỏ rượu, tạo chiều sâu'], [BUR, INNER, 'Đỏ tươi ở lòng môi cho đỡ già']]],
@@ -50,7 +50,7 @@
     ['lx7', 'Dưa hấu tan trong', 'cool', 2, ['cafe', 'date', 'travel'], [[ROM, THIN, 'Nền hồng mềm viền'], [MOOE, INNER, 'Đỏ dưa hấu bóng ở lòng môi']]],
     ['lx8', 'Đỏ quyền lực', 'neutral', 3, ['party'], [[DGR, FULL, 'Đỏ rõ nét, là điểm nhấn của cả mặt'], [DGB, OVER, 'Khoá màu và tạo độ bóng']]],
     ['lx9', 'Nude ấm lòng san hô', 'warm', 1, ['cafe', 'travel', 'work'], [[YSL, INNER + ', chấm rất ít', 'Chút đỏ cam cho môi tươi'], [AFT, OVER, 'Nude bóng làm dịu sắc đỏ']]],
-    ['lx10', 'Đỏ gạch pha hồng đất', 'warm', 2, ['work', 'cafe', 'travel'], [[DIOR, THIN, 'Nền hồng đất mềm'], [MAC, INNER, 'Thêm sắc gạch cho màu ấm lên']]],
+    ['lx10', 'Hồng đất pha mocha', 'warm', 2, ['work', 'cafe', 'travel'], [[DIOR, THIN, 'Nền hồng đất mềm'], [MAC, INNER, 'Thêm sắc nâu cho màu ấm lên']]],
     ['lx11', 'Vang đỏ ba lớp', 'cool', 3, ['party'], [[LUCKY, FULL, 'Màu nền đỏ rượu'], [ROM, INNER, 'Hồng tươi cho lòng môi sáng lên'], [DGB, MID, 'Bắt sáng, môi trông đầy hơn']]],
     ['lx12', 'Hồng nude bóng', 'warm', 1, ['work', 'cafe', 'date', 'travel', 'beach'], [[ROM, INNER + ', chấm rất ít', 'Chút hồng tươi cho môi có sức sống'], [AFT, OVER, 'Nude bóng, màu nhẹ và ấm lại']]],
     ['lx13', 'Cherry mọng', 'cool', 2, ['party', 'date', 'cafe', 'travel'], [[ROM, THIN, 'Nền hồng mềm viền'], [BUR, INNER, 'Đỏ hồng tan dần từ lòng môi'], [DGB, MID, 'Bắt sáng, môi trông đầy hơn']]],
@@ -64,7 +64,7 @@
     ['ls5', 'Một màu nude bóng', 'warm', 1, ['party', 'date', 'work', 'cafe', 'travel', 'beach'], [[AFT, FULL, 'Nhẹ nhàng, dặm lại không cần gương']]],
     ['ls6', 'Một màu hồng dâu', 'cool', 1, ['cafe', 'travel', 'beach', 'date'], [[ROM, FULL, 'Hồng tươi, viền mờ']]],
     ['ls7', 'Một màu đỏ rượu', 'cool', 3, ['party', 'date'], [[LUCKY, FULL, 'Trầm và sang, hợp buổi tối']]],
-    ['ls8', 'Một màu đỏ gạch', 'warm', 2, ['work', 'cafe', 'date'], [[MAC, FULL, 'Ấm và lì, hợp đồ be, nâu']]],
+    ['ls8', 'Một màu mocha lì', 'warm', 2, ['work', 'cafe', 'date'], [[MAC, FULL, 'Hồng nâu dịu, hợp đồ be, nâu']]],
     ['ls9', 'Một màu mọng nước', 'cool', 1, ['work', 'cafe', 'travel', 'beach'], [[LAN, FULL, 'Hồng trong, có dưỡng']]],
     ['ls10', 'Một màu đỏ thuần', 'neutral', 3, ['party'], [[DGR, FULL, 'Đỏ rõ nét, đánh kỹ viền']]],
   ];
@@ -97,7 +97,7 @@
   const MIXES = { blush: shape(BLUSH), lip: shape(LIP), eye: shape(EYE) };
 
   // Gu của người dùng: tươi, trong, sáng màu. Các cách trầm này vẫn có, nhưng ra ít.
-  const DEEP = new Set(['x4', 'x5', 's6', 'lx1', 'lx2', 'lx5', 'lx10', 'lx11', 'ls7', 'ls8', 'ex13', 'ex14', 'ex15']);
+  const DEEP = new Set(['x4', 'x5', 's6', 'lx2', 'lx5', 'lx10', 'lx11', 'ls7', 'ls8', 'ex13', 'ex14', 'ex15']);
 
   const textureOf = c => !TEXTURES[c.type] ? '' : TEXTURES[c.type][c.texture] ? c.texture : DEFAULT[c.type];
   const order = c => Object.keys(TEXTURES[c.type] || {}).indexOf(textureOf(c));
