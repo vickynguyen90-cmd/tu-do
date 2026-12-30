@@ -169,6 +169,10 @@
     {"id":"p165","occ":["cafe","travel"],"ids":["f-20261229135928","f-20261229135756","f-20261229141835","f-tote-bo-gau","f-20261229150808"],"note":"Bỏ áo trong váy, áo nâu ăn với gấu bông"},
     {"id":"p166","occ":["beach","travel"],"ids":["f-20261229145031","f-20261229142818","f-20261229144513","f-tote-bo-gau","f-20261229140753"],"note":"Sơ vin gọn cho cạp nằm cao"},
     {"id":"p167","occ":["cafe","travel"],"ids":["f-20261229145031","f-20261229144849","f-20261229144513","f-tote-bo-gau"],"note":"Bỏ áo trong quần, quần xanh ăn với hình bơ"},
+    {"id":"p168","occ":["cafe"],"ids":["f-20261229135920","f-20261229152801","f-20261229143231","f-tote-bo-gau","f-20261229150808"],"note":"Sơ vin gọn, vớ để thật thấp, áo xanh ăn với hình bơ"},
+    {"id":"p169","occ":["cafe"],"ids":["f-20261229145031","f-20261229152801","f-20261229150617","f-20261229141835","f-tui-kep-nach-caro-be","f-20261229150808"],"note":"Bỏ áo trong váy, áo jean khoác mở, vớ để thật thấp"},
+    {"id":"p170","occ":["cafe"],"ids":["f-20261229152450","f-20261229152801","f-20261229143236","f-tui-bao-tu-den","f-20261229150808"],"note":"Sơ vin gọn, giày hồng ăn với chữ trên áo, túi đeo chéo cao"},
+    {"id":"p171","occ":["cafe"],"ids":["f-20261229143325","f-20261229152801","f-20261229141835","f-tui-kep-nach-caro-be","f-20261229150808"],"note":"Sơ vin gọn, vớ để thật thấp"},
   ];
 
   // Smart casual: bỏ đồ quá xuề xoà. Trời nóng: bỏ áo dày, áo tay dài.
