@@ -7,7 +7,7 @@
   const state = {
     tab: 'today', filter: 'all', cfilter: 'lip',
     ctx: Object.assign({ occasion: 'work', place: 'mild', dresscode: 'free', style: 'basic' }, readCtx()),
-    outfit: null, makeup: null, showFilter: false, seen: new Set(), seenLooks: new Set(), must: null,
+    outfit: null, makeup: null, showFilter: false, seen: new Set(), seenLooks: new Set(), want: [], wantCat: 'top', wantTrip: false, tripOpen: false,
     trip: null, tripForm: null, tripDay: 0, tripSeen: new Set(), tripAuto: new Set(),
   };
 
@@ -70,8 +70,46 @@
 
   // Nhớ bộ đang xem để tắt app mở lại trong ngày vẫn còn.
   function keepOutfit() {
-    if (state.outfit) localStorage.setItem('outfit', JSON.stringify({ date: today(), outfit: state.outfit, must: state.must }));
+    if (state.outfit) localStorage.setItem('outfit', JSON.stringify({ date: today(), outfit: state.outfit }));
     else localStorage.removeItem('outfit');
+  }
+  // Món chọn trước, nhớ trong ngày. Mỗi loại một món.
+  // Soạn vali dùng chung bảng chọn, danh sách riêng nằm trong tripForm.
+  const wanted = () => state.want.map(byId).filter(Boolean);
+  const chosen = () => state.wantTrip ? state.tripForm.want.map(byId).filter(Boolean) : wanted();
+  function setWant(ids) {
+    state.want = ids; state.seen.clear(); state.seenLooks.clear();
+    localStorage.setItem('want', JSON.stringify({ date: today(), ids }));
+  }
+  function toggleTrip(item) {
+    const f = state.tripForm, max = { shoes: 1, bag: 1, acc: 2 }[item.cat];
+    if (f.want.includes(item.id)) { f.want = f.want.filter(x => x !== item.id); return; }
+    const same = chosen().filter(i => i.cat === item.cat).map(i => i.id);
+    if (max && same.length >= max) f.want = f.want.filter(x => x !== same[0]);
+    f.want = f.want.concat(item.id);
+  }
+  function toggleWant(item) {
+    if (state.want.includes(item.id)) return setWant(state.want.filter(x => x !== item.id));
+    setWant(wanted().filter(i => i.cat !== item.cat && !(item.onePiece && i.cat === 'top') && !(item.cat === 'top' && i.onePiece)).map(i => i.id).concat(item.id));
+  }
+  function recallWant() {
+    try { const k = JSON.parse(localStorage.getItem('want')); if (k.date === today() && Array.isArray(k.ids)) state.want = k.ids.filter(byId); } catch { /* chưa chọn món nào */ }
+  }
+  function wantBar(trip = false) {
+    const list = trip ? state.tripForm.want.map(byId).filter(Boolean) : wanted(), k = trip ? ' data-v="trip"' : '';
+    if (!list.length) return `<button type="button" class="wantadd" data-act="want"${k}><i>+</i><span><b>${trip ? 'Chọn trước món muốn mang' : 'Chọn trước món muốn mặc'}</b><small>${trip ? 'Để trống thì app tự soạn cả chuyến' : 'Để trống thì app gợi ý cả bộ'}</small></span></button>`;
+    return `<div class="want"><small>${trip ? 'Soạn quanh món bạn chọn' : 'Phối theo món bạn chọn'}</small><div>${list.map(i => `<button type="button" data-act="want-off"${k} data-id="${esc(i.id)}" aria-label="Bỏ chọn ${esc(i.name || R.CATS[i.cat])}">${safeImg(i.photo) ? `<img${raw(i.photo)} src="${safeImg(i.photo)}" alt="">` : dot(R.COLORS[i.color]?.[1])}<em>×</em></button>`).join('')}<button type="button" class="more" data-act="want"${k} aria-label="Chọn thêm món">+</button></div></div>`;
+  }
+  function wantSheet() {
+    const worn = R.lastWornMap(data.log), trip = state.wantTrip, mine = chosen(), cat = state.wantCat, n = mine.length;
+    const list = data.items.filter(i => i.cat === cat), fit = i => trip ? R.fitsOccasion(i, 'travel') || (state.tripForm.beach > 0 && R.fitsOccasion(i, 'beach')) : R.fitsOccasion(i, state.ctx.occasion);
+    const card = i => `<button type="button" class="tile" data-act="want-pick" data-id="${esc(i.id)}" aria-pressed="${mine.includes(i)}"><span class="ph">${safeImg(i.photo) ? `<img${raw(i.photo)} src="${safeImg(i.photo)}" alt="">` : dot(R.COLORS[i.color]?.[1])}</span><span>${esc(i.name || R.CATS[i.cat])}</span>${R.restLeft(i, worn, today()) ? restInfo(i) : ''}</button>`;
+    const part = (title, l) => l.length ? `<h2>${title} · ${l.length}</h2><div class="grid three">${l.map(card).join('')}</div>` : '';
+    const names = {}; for (const [k, v] of Object.entries(R.CATS)) { const c = mine.filter(i => i.cat === k).length; if (!(trip && k === 'socks')) names[k] = v + (c ? ` (${c})` : ''); }
+    openSheet(trip ? 'Muốn mang món nào?' : 'Hôm nay muốn mặc gì?', `${chips(names, cat, 'want-cat')}
+      ${part(trip ? 'Hợp đi chơi' : 'Hợp ' + SHORT_OCC[state.ctx.occasion].toLowerCase(), list.filter(fit))}${part('Món khác', list.filter(i => !fit(i)))}
+      ${list.length ? '' : '<p class="note">Tủ chưa có loại này.</p>'}
+      <div class="wantgo"><button class="primary" data-act="want-go">${trip ? (n ? `Xong, mang ${n} món` : 'Xong, để app tự chọn') : n ? `Phối với ${n} món đã chọn` : 'Gợi ý cả bộ'}</button></div>`);
   }
   function recallOutfit() {
     try {
@@ -79,14 +117,14 @@
       if (!k || k.date !== today() || !Array.isArray(k.outfit.ids) || !Array.isArray(k.outfit.missing)) return;
       const ids = k.outfit.ids.filter(byId);
       if (!ids.length) return;
-      state.outfit = { ...k.outfit, ids, missing: k.outfit.missing.filter(c => R.CATS[c]) }; state.must = byId(k.must) ? k.must : null; mix(false);
+      state.outfit = { ...k.outfit, ids, missing: k.outfit.missing.filter(c => R.CATS[c]) }; mix(false);
     } catch { /* dữ liệu nhớ bị hỏng thì bỏ qua */ }
   }
 
   // ---------- Soạn vali ----------
   const TRIP_PLACES = { mild: 'Mát', hot: 'Nóng', cold: 'Lạnh' };
   const okTrip = t => !!t && /^\d{4}-\d{2}-\d{2}$/.test(t.start) && !!TRIP_PLACES[t.place] && Array.isArray(t.days) && t.days.length > 0 && t.days.length <= T.MAX_DAYS
-    && t.days.every(d => d && ['travel', 'beach'].includes(d.type) && Array.isArray(d.ids)) && Array.isArray(t.checked);
+    && t.days.every(d => d && ['travel', 'beach'].includes(d.type) && Array.isArray(d.ids)) && Array.isArray(t.checked) && (t.want === undefined || Array.isArray(t.want));
   const readTrip = () => { try { const t = JSON.parse(localStorage.getItem('trip')); return okTrip(t) ? t : null; } catch { return null; } };
   // Giày, túi của các chuyến đã đi, để chuyến sau đổi cái khác.
   const okPast = p => Array.isArray(p) && p.every(x => x && typeof x.start === 'string' && Array.isArray(x.ids));
@@ -128,10 +166,13 @@
         <label>Số ngày<select id="t-days">${opts(2, T.MAX_DAYS, f.days)}</select></label>
         <label>Mấy ngày đi biển<select id="t-beach">${opts(0, f.days, f.beach)}</select></label></div>
       <h2>Thời tiết</h2>${chips(TRIP_PLACES, f.place, 't-place')}
+      ${wantBar(true)}
       <div class="row"><button class="primary" data-act="t-plan">${t ? 'Soạn lại từ đầu' : 'Soạn đồ cho tui'}</button></div>`;
     let h = `<button class="back" data-act="t-back">‹ Hôm nay</button>` + header(t ? `${shortDate(t.start)} tới ${shortDate(tripEnd(t))}, ${t.days.length} ngày` : 'Đi chơi dài ngày', 'Soạn vali');
     if (!t) return h + form + '<p class="note">Ưu tiên đồ chưa mặc hoặc ít mặc. Quần, váy, áo khoác có thể mặc lại một lần, cả chuyến chỉ mang 1 đôi giày và 1 túi, chuyến sau đổi cái khác.</p>';
-    const now = today();
+    const now = today(), asked = (t.want || []).map(byId).filter(Boolean), out = asked.filter(i => !t.days.some(d => d.ids.includes(i.id)));
+    if (asked.length) h += `<p class="note">Soạn quanh: ${asked.map(i => esc(i.name || R.CATS[i.cat])).join(', ')}</p>`;
+    if (out.length) h += `<p class="warn">Chưa xếp được: ${out.map(i => esc(i.name || R.CATS[i.cat])).join(', ')}. Thử thêm ngày hoặc bớt món đã chọn.</p>`;
     h += `<h2>Lịch mặc</h2><div class="days">${t.days.map((d, n) => {
       const its = d.ids.map(byId).filter(Boolean), date = T.dateAdd(t.start, n);
       return `<button type="button" data-act="t-day" data-v="${n}"${date === now ? ' class="now"' : ''}><span class="cover">${its.filter(i => ['top', 'bottom', 'coat', 'shoes'].includes(i.cat)).slice(0, 4).map(i => safeImg(i.photo) ? `<img${raw(i.photo)} src="${safeImg(i.photo)}" alt="${esc(i.name)}">` : dot(R.COLORS[i.color]?.[1])).join('') || '<small>Chưa có đồ hợp</small>'}</span>
@@ -142,7 +183,7 @@
     const tick = (k, body) => `<button type="button" class="tick" role="checkbox" aria-checked="${t.checked.includes(k)}" data-act="t-check" data-id="${esc(k)}"><i></i>${body}</button>`;
     h += `<h2>Xếp vali · ${done}/${all}</h2>${p.list.map(x => tick(key(x), `<span class="mini">${safeImg(x.item.photo) ? `<img${raw(x.item.photo)} src="${safeImg(x.item.photo)}" alt="">` : dot(R.COLORS[x.item.color]?.[1])}</span><span>${esc(x.item.name || R.CATS[x.item.cat])}<small>Ngày ${x.on.join(', ')}</small></span>`)).join('')}
       ${p.extras.map(x => tick(key(x), `<span>${esc(x)}</span>`)).join('')}`;
-    return h + `<details><summary>Đổi ngày đi, thời tiết</summary>${form}<p class="note">Soạn lại sẽ thay hết lịch mặc và dấu đã xếp.</p></details>
+    return h + `<details${state.tripOpen ? ' open' : ''}><summary>Đổi ngày đi, thời tiết, món muốn mang</summary>${form}<p class="note">Soạn lại sẽ thay hết lịch mặc và dấu đã xếp.</p></details>
       <div class="row"><button class="danger" data-act="t-del">Xoá chuyến này</button></div>`;
   }
   function daySheet(n) {
@@ -159,7 +200,7 @@
   function changeDay(n, type) {
     const t = state.trip, days = t.days.map((d, k) => k === n && type ? { ...d, type } : d);
     const old = t.days[n].look; if (old) state.tripSeen.add(old);
-    const opts = { seen: state.tripSeen, seenAuto: state.tripAuto, rejected: readRejected() }, shape = tripShape({ ...t, days });
+    const opts = { must: (t.want || []).map(byId).filter(Boolean), seen: state.tripSeen, seenAuto: state.tripAuto, rejected: readRejected() }, shape = tripShape({ ...t, days });
     let next = T.swapDay(allLooks(), data.items, data.log, shape, days, n, opts);
     if (!next) { toast('Hết đồ hợp cho ngày này'); return; }
     // Đi hết vòng bộ phối sẵn thì quay lại từ đầu, khỏi phải tự ghép.
@@ -183,6 +224,7 @@
       <div class="bar"><select id="place" aria-label="Ở đâu, thời tiết">${Object.entries(R.PLACES).map(([k, v]) => `<option value="${k}"${k === state.ctx.place ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>
         <button data-act="toggle-filter" aria-expanded="${state.showFilter}">${icon('filter')}Lọc${extra ? ' · ' + extra : ''}</button></div>
       ${state.showFilter ? `<h2>Dresscode</h2>${chips(R.DRESSCODES, state.ctx.dresscode, 'dresscode')}<h2>Kiểu phối</h2>${chips(R.STYLES, state.ctx.style, 'style')}` : ''}
+      ${data.items.length ? wantBar() : ''}
       ${state.outfit ? '' : '<div class="row"><button class="primary" data-act="suggest">Gợi ý cho tui</button></div>'}`;
     if (needBackup()) h += `<div class="remind"><span>${localStorage.getItem('lastBackup') ? 'Hơn 2 tuần chưa sao lưu tủ đồ.' : 'Nhớ sao lưu tủ đồ, đồ chỉ nằm trên máy này.'}</span><button data-act="export">Sao lưu</button><button data-act="backup-later">Để sau</button></div>`;
     if (data.items.length) h += tripCard();
@@ -192,10 +234,9 @@
     const items = o.ids.map(byId).filter(Boolean);
     const onePiece = items.some(i => i.onePiece);
     const slots = Object.keys(R.CATS).filter(c => !(c === 'top' && onePiece && !items.some(i => i.cat === 'top')));
-    h += `<h2 class="tag">${o.look?.startsWith('s') ? 'Bộ bạn đã lưu' : o.look ? 'Bộ phối sẵn' : o.newId ? 'Phối thử món mới' : 'Bộ app tự ghép'}<small>Chạm vào món để đổi</small></h2>`;
+    h += `<h2 class="tag">${o.look?.startsWith('s') ? 'Bộ bạn đã lưu' : o.look ? 'Bộ phối sẵn' : o.newId ? 'Phối thử món mới' : wanted().length ? 'Phối theo món bạn chọn' : 'Bộ app tự ghép'}<small>Chạm vào món để đổi</small></h2>`;
     if (o.newId && byId(o.newId)) h += `<p class="note">Quanh món: ${esc(byId(o.newId).name || R.CATS[byId(o.newId).cat])}. Ưng thì bấm Lưu bộ.</p>`;
     if (o.missing.length) h += `<p class="warn">Không còn món hợp lệ: ${o.missing.map(c => R.CATS[c].toLowerCase()).join(', ')}. Chạm ô trống để tự chọn, kể cả đồ đang nghỉ.</p>`;
-    if (state.must && items.some(i => i.id === state.must)) h += `<p class="note">Đang phối quanh: ${esc(byId(state.must).name || R.CATS[byId(state.must).cat])}</p>`;
     if (!o.look) h += R.ruleWarnings(items, state.ctx).map(w => `<p class="warn">${w}</p>`).join('');
     h += board(items, onePiece);
     h += `<div class="actions">
@@ -285,12 +326,12 @@
   function suggest() {
     // Ưu tiên bộ phối sẵn và bộ bạn đã lưu; không có bộ hợp mới để app tự ghép.
     const all = allLooks(), rejected = readRejected(), log = dailyLog();
-    const fresh = state.must ? null : L.tryNew(all, data.items, log, state.ctx, today(), { rejected, seen: state.seen });
-    const found = fresh ? null : L.pickLook(all, data.items, log, state.ctx, today(), { seen: state.seenLooks, rejected, must: byId(state.must) });
+    const must = wanted(), fresh = must.length ? null : L.tryNew(all, data.items, log, state.ctx, today(), { rejected, seen: state.seen });
+    const found = fresh ? null : L.pickLook(all, data.items, log, state.ctx, today(), { seen: state.seenLooks, rejected, must, once: must.length > 0 });
     if (fresh) state.outfit = { ids: fresh.ids, missing: [], newId: fresh.newId };
     else if (found) state.outfit = { ids: found.ids, missing: [], look: found.id, note: found.note };
     else {
-      const r = R.suggest(data.items, log, state.ctx, today(), { seen: state.seen, must: byId(state.must) });
+      const r = R.suggest(data.items, log, state.ctx, today(), { seen: state.seen, must });
       state.outfit = { ids: r.items.map(i => i.id), missing: r.missing };
     }
     mix(false);
@@ -488,12 +529,18 @@
     try {
       switch (act) {
         case 'occasion': case 'place': case 'dresscode': case 'style':
-          state.must = null; state.ctx[act] = v; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); break;
+          state.ctx[act] = v; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); break;
         case 'toggle-filter': state.showFilter = !state.showFilter; render(); break;
-        case 'suggest': state.must = null; suggest(); render(); break;
+        case 'suggest': suggest(); render(); break;
+        case 'want': state.wantTrip = v === 'trip'; if (state.wantTrip) state.tripOpen = true; state.wantCat = chosen()[0]?.cat || 'top'; wantSheet(); break;
+        case 'want-cat': state.wantCat = v; wantSheet(); break;
+        case 'want-pick': { const y = sheet.scrollTop; if (state.wantTrip) toggleTrip(byId(id)); else { toggleWant(byId(id)); state.outfit = null; } wantSheet(); sheet.scrollTop = y; render(); break; }
+        case 'want-off': if (v === 'trip') { state.tripForm.want = state.tripForm.want.filter(x => x !== id); state.tripOpen = true; render(); break; }
+          setWant(state.want.filter(x => x !== id)); state.outfit = null; render(); break;
+        case 'want-go': sheet.close(); if (state.wantTrip) break; suggest(); render(); window.scrollTo(0, 0); break;
         case 'again': suggest(); render(); break;
         case 'build':
-          state.must = id || draft.id; state.seen.clear(); if (sheet.open) sheet.close();
+          setWant([id || draft.id]); if (sheet.open) sheet.close();
           state.tab = 'today'; suggest(); render(); $('.board')?.scrollIntoView(); break;
         case 'reject': {
           const gone = readRejected().add(state.outfit.look); localStorage.setItem('rejected', JSON.stringify([...gone]));
@@ -548,7 +595,8 @@
         case 'trip': {
           const t = state.trip && today() <= tripEnd(state.trip) ? state.trip : null;
           if (!t) saveTrip(null);
-          state.tripForm = t ? { start: t.start, days: t.days.length, beach: t.days.filter(d => d.type === 'beach').length, place: t.place } : { start: dayOff(1), days: 5, beach: 0, place: 'mild' };
+          state.tripForm = t ? { start: t.start, days: t.days.length, beach: t.days.filter(d => d.type === 'beach').length, place: t.place, want: (t.want || []).filter(byId) } : { start: dayOff(1), days: 5, beach: 0, place: 'mild', want: [] };
+          state.tripOpen = false;
           state.tab = 'trip'; render(); window.scrollTo(0, 0); break;
         }
         case 't-back': state.tab = 'today'; render(); window.scrollTo(0, 0); break;
@@ -560,9 +608,9 @@
           if (state.trip && !confirmTap(btn, 'Bấm lần nữa để thay')) return;
           const shape = { start: f.start, place: f.place, types: T.dayTypes(f.days, f.beach) };
           const past = (state.trip ? [carried(state.trip)] : []).concat(readPast().filter(x => x.start !== state.trip?.start).map(x => x.ids));
-          const days = T.plan(allLooks(), data.items, data.log, shape, { rejected: readRejected(), past });
+          const days = T.plan(allLooks(), data.items, data.log, shape, { rejected: readRejected(), past, must: f.want.map(byId).filter(Boolean) });
           if (!days.some(d => d.ids.length)) return toast('Tủ chưa đủ đồ để soạn');
-          saveTrip({ start: f.start, place: f.place, days, checked: [] }); state.tripSeen.clear(); state.tripAuto.clear(); render(); window.scrollTo(0, 0); break;
+          saveTrip({ start: f.start, place: f.place, days, checked: [], want: f.want.slice() }); state.tripOpen = false; state.tripSeen.clear(); state.tripAuto.clear(); render(); window.scrollTo(0, 0); break;
         }
         case 't-day': state.tripSeen.clear(); state.tripAuto.clear(); daySheet(Number(v)); break;
         case 't-swap': changeDay(state.tripDay); break;
@@ -596,7 +644,7 @@
           if (state.outfit) mix(false); sheet.close(); render(); break;
         case 'use-saved': {
           const s = data.saved.find(x => x.id === id);
-          state.must = null; state.outfit = { ids: s.itemIds.filter(byId), missing: [], look: 's' + s.id, note: savedNote(s) };
+          setWant([]); state.outfit = { ids: s.itemIds.filter(byId), missing: [], look: 's' + s.id, note: savedNote(s) };
           Object.assign(state.ctx, okCtx(s.ctx || {})); mix(false); state.tab = 'today'; render(); window.scrollTo(0, 0); break;
         }
         case 'del-saved': case 'del-log': {
@@ -629,7 +677,7 @@
 
   document.addEventListener('change', async ev => {
     const t = ev.target, file = t.files?.[0];
-    if (t.id === 'place') { state.must = null; state.ctx.place = t.value; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); return; }
+    if (t.id === 'place') { state.ctx.place = t.value; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); return; }
     if (t.id.startsWith('t-')) {
       const f = state.tripForm;
       if (t.id === 't-start') f.start = t.value;
@@ -687,7 +735,7 @@
 
   (async function start() {
     for (const s of DB.STORES) data[s] = await DB.all(s);
-    state.trip = readTrip(); recallOutfit(); render();
+    state.trip = readTrip(); recallWant(); recallOutfit(); render();
     navigator.storage?.persist?.();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   })().catch(e => { view.textContent = 'Không mở được dữ liệu: ' + e.message; });

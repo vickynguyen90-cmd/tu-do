@@ -198,14 +198,17 @@
     const rand = opts.random || Math.random;
     const seen = opts.seen || new Set();
     const lastWorn = lastWornMap(log);
-    const must = opts.must || null; // món người dùng muốn phối quanh, giữ kể cả khi đang nghỉ
+    const musts = [].concat(opts.must || []); // các món người dùng chọn trước, giữ kể cả khi đang nghỉ
+    const isMust = i => musts.includes(i);
+    const extras = musts.filter(i => !['top', 'bottom', 'shoes'].includes(i.cat));
     // Cardigan len kem chỉ mặc đi biển. Đi biển thì chỉ lấy đồ hợp biển.
-    const ready = allItems.filter(i => i === must || (!(ctx.place === 'hot' && i.cat === 'top' && /hoodie|tay dài/i.test(i.name || '')) && restLeft(i, lastWorn, today) === 0 && (ctx.occasion === 'beach' ? beachOk(i) : !/cardigan len/i.test(i.name || ''))));
+    const ready = allItems.filter(i => isMust(i) || (!(ctx.place === 'hot' && i.cat === 'top' && /hoodie|tay dài/i.test(i.name || '')) && restLeft(i, lastWorn, today) === 0 && (ctx.occasion === 'beach' ? beachOk(i) : !/cardigan len/i.test(i.name || ''))));
     // Món càng lâu chưa mặc càng được cộng điểm, tối đa 3.
     const fresh = items => 3 * items.reduce((a, i) => { const d = idleDays(i, lastWorn, today); return a + (d === null ? 1 : Math.min(d, FORGOTTEN_DAYS) / FORGOTTEN_DAYS); }, 0) / Math.max(1, items.length);
     const strict = ['black', 'white', 'pastel'].includes(ctx.dresscode);
     const of = cat => {
-      if (must && must.cat === cat) return [must];
+      const chosen = musts.filter(i => i.cat === cat);
+      if (chosen.length) return chosen;
       let list = ready.filter(i => i.cat === cat);
       // Dresscode theo màu áp cho quần áo; giày, túi, phụ kiện được nới nếu không có món đúng tông.
       if (strict) {
@@ -217,8 +220,8 @@
 
     // Đi làm không quần đùi; không có áo khoác nào mặc được thì không gợi ý hai dây.
     const hasCoat = of('coat').length > 0;
-    const bottoms = of('bottom').filter(b => b === must || (!(ctx.occasion === 'work' && isShorts(b)) && (hasCoat || !isStraps(b))));
-    const tops = of('top').filter(t => t === must || hasCoat || !isStraps(t)), shoes = of('shoes').filter(s => s === must || !shoeBlocked(s, ctx.occasion));
+    const bottoms = of('bottom').filter(b => isMust(b) || (!(ctx.occasion === 'work' && isShorts(b)) && (hasCoat || !isStraps(b))));
+    const tops = of('top').filter(t => isMust(t) || hasCoat || !isStraps(t)), shoes = of('shoes').filter(s => isMust(s) || !shoeBlocked(s, ctx.occasion));
     const missing = [];
     const onePieces = bottoms.filter(b => b.onePiece);
     const separates = bottoms.filter(b => !b.onePiece);
@@ -230,8 +233,8 @@
     }
     if (!shoes.length) missing.push('shoes');
 
-    const inBase = must && ['top', 'bottom'].includes(must.cat);
-    const usable = inBase ? bases.filter(b => b.includes(must)) : bases;
+    const inBase = musts.filter(i => ['top', 'bottom'].includes(i.cat));
+    const usable = bases.filter(b => inBase.every(i => b.includes(i)));
     const shoeList = shoes.length ? shoes : [null];
     const combos = [];
     for (const base of (usable.length ? usable : [bottoms.slice(0, 1).concat(tops.slice(0, 1))])) {
@@ -240,7 +243,10 @@
         if (!items.length) continue;
         const [b, t] = base;
         const bulky = t && fitOf(b) === 'loose' && fitOf(t) === 'loose' ? 4 : 0;
-        combos.push({ items, score: outfitScore(items, ctx) + shapeScore(items) + fresh(items) - bulky - (harmonious(items) ? 0 : 20) - (skirtShirt(items) ? 40 : 0) - (ctx.dresscode !== 'black' && allDark(base) ? 20 : 0) + rand() * 0.5 });
+        const full = items.concat(extras); // tính luôn túi, áo khoác đã chọn để quần áo ăn màu với chúng
+        const heavy = t && !isSleeveless(t) && extras.some(isBlazer) ? 3 : 0;
+        const sockless = sh && !sh.needsSocks && extras.some(i => i.cat === 'socks') ? 3 : 0;
+        combos.push({ items, score: outfitScore(full, ctx) + shapeScore(full) - heavy - sockless + fresh(items) - bulky - (harmonious(full) ? 0 : 20) - (skirtShirt(items) ? 40 : 0) - (ctx.dresscode !== 'black' && allDark(base) ? 20 : 0) + rand() * 0.5 });
       }
     }
     if (!combos.length) return { items: [], key: '', missing };
@@ -255,7 +261,7 @@
     const pick = sample(pool.slice(0, 8), rand);
     const items = pick.items.slice();
     seen.add(keyOf(pick));
-    if (must && !items.includes(must)) items.push(must);
+    for (const i of musts) if (!items.includes(i)) items.push(i);
 
     // Món bắt buộc thì vẫn lấy dù phá quy tắc màu; món thêm cho đẹp thì bỏ qua.
     const best = (cat, required, filter = () => true) => {
@@ -354,6 +360,6 @@
     return { tone, level, picks: out };
   }
 
-  const api = { fitsOccasion, shoeBlocked, colorCount, isBlazer, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
+  const api = { harmonious, shoeBlocked, fitsOccasion, shoeBlocked, colorCount, isBlazer, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

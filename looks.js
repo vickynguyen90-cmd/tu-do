@@ -118,7 +118,7 @@
   function pickLook(looks, items, log, ctx, today, opts = {}) {
     if (!['free', 'smart'].includes(ctx.dresscode) || ctx.style === 'layer') return null;
     const rand = opts.random || Math.random, seen = opts.seen || new Set(), rejected = opts.rejected || new Set();
-    const must = opts.must || null;
+    const musts = [].concat(opts.must || []), isMust = i => musts.includes(i);
     const byId = new Map(items.map(i => [i.id, i])), worn = R.lastWornMap(log);
     const list = [];
     for (const look of looks) {
@@ -128,26 +128,39 @@
       if (look.ids.some((id, k) => !its[k] && k < 2)) continue;
       its = its.filter(Boolean);
       if (!its.some(i => i.cat === 'shoes') || !its.some(i => i.cat === 'bottom')) continue;
-      if (must && !its.includes(must)) continue;
-      if (its.some(i => i !== must && R.restLeft(i, worn, today) > 0)) continue;
-      if (ctx.place === 'hot' && look.keepCoat) continue; // bộ này bỏ áo khoác thì không còn đẹp
-      if (ctx.place === 'hot' && ctx.occasion !== 'beach' && !its.some(R.isStraps)) its = its.filter(i => i.cat !== 'coat');
-      if (ctx.place === 'hot' && its.some(i => i !== must && i.cat === 'top' && TOO_WARM.test(i.name || ''))) continue;
-      if (ctx.dresscode === 'smart' && its.some(i => i !== must && i.cat !== 'bag' && TOO_CASUAL.test(i.name || ''))) continue;
+      // Món đã chọn không có trong bộ: giày, túi, phụ kiện thì thay vào, còn quần áo thì bỏ qua bộ này.
+      const lack = musts.filter(m => !its.includes(m));
+      if (lack.some(m => !['shoes', 'bag', 'acc'].includes(m.cat))) continue;
+      if (lack.length) {
+        its = its.filter(i => !lack.some(m => m.cat === i.cat)).concat(lack);
+        const shoe = lack.find(m => m.cat === 'shoes'), socks = its.some(i => i.cat === 'socks');
+        if (shoe && (!!shoe.needsSocks !== socks || R.shoeBlocked(shoe, ctx.occasion))) continue;
+        if (!R.harmonious(its) || R.ruleWarnings(its, ctx).length) continue;
+      }
+      if (its.some(i => !isMust(i) && R.restLeft(i, worn, today) > 0)) continue;
+      if (ctx.place === 'hot' && look.keepCoat && !musts.some(i => i.cat === 'coat')) continue; // bộ này bỏ áo khoác thì không còn đẹp
+      if (ctx.place === 'hot' && ctx.occasion !== 'beach' && !its.some(R.isStraps)) its = its.filter(i => i.cat !== 'coat' || isMust(i));
+      if (ctx.place === 'hot' && its.some(i => !isMust(i) && i.cat === 'top' && TOO_WARM.test(i.name || ''))) continue;
+      if (ctx.dresscode === 'smart' && its.some(i => !isMust(i) && i.cat !== 'bag' && TOO_CASUAL.test(i.name || ''))) continue;
       // Phòng máy lạnh thì bộ có áo khoác dễ ra hơn, không bắt buộc.
       const cosy = ctx.place === 'ac' && its.some(i => i.cat === 'coat') ? 4 : 1;
       // Bộ có món lâu chưa mặc thì được ưu tiên.
       const fresh = its.reduce((a, i) => { const d = R.idleDays(i, worn, today); return a + (d === null ? 1 : Math.min(d, R.FORGOTTEN_DAYS) / R.FORGOTTEN_DAYS); }, 0) / its.length;
-      list.push({ look, items: its, weight: Math.exp(3 * fresh) * cosy });
+      list.push({ look, key: look.id + (lack.length ? '~' : ''), swapped: lack.length > 0, items: its, weight: Math.exp(3 * fresh) * cosy });
     }
     if (ctx.place === 'cold') { const warm = list.filter(c => c.items.some(i => i.cat === 'coat')); if (!warm.length) return null; list.splice(0, list.length, ...warm); }
     if (!list.length) return null;
-    let pool = list.filter(c => !seen.has(c.look.id));
-    if (!pool.length) { list.forEach(c => seen.delete(c.look.id)); pool = list; }
+    let pool = list.filter(c => !seen.has(c.key));
+    if (!pool.length) {
+      list.forEach(c => seen.delete(c.key));
+      if (opts.once) return null; // đã xem hết bộ hợp với món đã chọn, để app tự ghép thêm
+      pool = list;
+    }
+    if (pool.some(c => !c.swapped)) pool = pool.filter(c => !c.swapped);
     let r = rand() * pool.reduce((a, c) => a + c.weight, 0);
     const pick = pool.find(c => (r -= c.weight) < 0) || pool[pool.length - 1];
-    seen.add(pick.look.id);
-    return { id: pick.look.id, ids: pick.items.map(i => i.id), note: pick.look.note };
+    seen.add(pick.key);
+    return pick.swapped ? { ids: pick.items.map(i => i.id) } : { id: pick.look.id, ids: pick.items.map(i => i.id), note: pick.look.note };
   }
 
   // Món chưa nằm trong bộ nào (thường là đồ mới): khoảng 1 trên 3 lần gợi ý thì tự ghép quanh nó.
