@@ -166,3 +166,7 @@ h2.tag{display:flex;align-items:baseline;justify-content:space-between;gap:8px}h
 .thumb{width:52px;height:64px;object-fit:cover;border-radius:10px;flex:none}
 .shot{display:block;width:100%;max-height:62dvh;object-fit:contain;border-radius:16px;background:var(--tile)}
 .shotbtn{padding:0;border:0;background:none}.shotbtn img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px}
+
+.tripsay { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0; font-size: 15px; }
+.tripsay p { margin: 6px 0 0; }
+.tripsay .miss { color: var(--warn, #a8622a); }

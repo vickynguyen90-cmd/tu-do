@@ -119,12 +119,11 @@
     }
     state.carriedWant = mine;
   }
+  const sour = (its, type) => Taste.score(readDislikes(), its, type) > 0 ? 1 : 0; // bộ giống điều đã chê
   const wantChanged = t => state.tripForm.want.slice().sort().join() !== (t.want || []).filter(byId).sort().join();
   function toggleTrip(item) {
-    const f = state.tripForm, max = { shoes: 1, bag: 1, acc: 2 }[item.cat];
+    const f = state.tripForm; // chọn bao nhiêu cũng được, app không tự bỏ món nào
     if (f.want.includes(item.id)) { f.want = f.want.filter(x => x !== item.id); return; }
-    const same = chosen().filter(i => i.cat === item.cat).map(i => i.id);
-    if (max && same.length >= max) f.want = f.want.filter(x => x !== same[0]);
     f.want = f.want.concat(item.id);
   }
   function toggleWant(item) {
@@ -217,20 +216,20 @@
       ${wantBar(true)}
       <div class="row"><button class="primary" data-act="t-plan">${t ? 'Soạn lại từ đầu' : 'Soạn đồ cho tui'}</button></div>`;
     let h = `<button class="back" data-act="t-back">‹ Hôm nay</button>` + header(t ? `${shortDate(t.start)} tới ${shortDate(tripEnd(t))}, ${t.days.length} ngày` : 'Đi chơi dài ngày', 'Soạn vali');
-    if (!t) return h + form + '<p class="note">Ưu tiên đồ chưa mặc hoặc ít mặc. Quần, váy, áo khoác có thể mặc lại một lần, cả chuyến chỉ mang 1 đôi giày và 1 túi, chuyến sau đổi cái khác.</p>';
-    const now = today(), asked = (t.want || []).map(byId).filter(Boolean), out = asked.filter(i => !t.days.some(d => d.ids.includes(i.id)));
-    if (asked.length) h += `<p class="note">Soạn quanh: ${asked.map(i => esc(i.name || R.CATS[i.cat])).join(', ')}</p>`;
+    if (!t) return h + form + '<p class="note">Ưu tiên đồ chưa mặc hoặc ít mặc. Quần, váy, áo khoác có thể mặc lại một lần, app chỉ lấy 1 đôi giày và 1 túi, chuyến sau đổi cái khác. Tự chọn trước thì mang bao nhiêu cũng được.</p>';
+    const now = today(), asked = (t.want || []).map(byId).filter(Boolean), rp = T.report(asked, data.items, t.days, t.place), out = rp.left.map(x => x.item);
+    const nm = i => esc(i.name || R.CATS[i.cat]);
+    if (asked.length) h += `<div class="tripsay"><b>${rp.left.length ? `Đã xếp ${rp.placed}/${rp.total} món bạn chọn` : `Đủ ${rp.total} món bạn chọn`}</b>${[...new Set(rp.left.map(x => x.why))].map(why => `<p class="miss">Chưa xếp được <b>${rp.left.filter(x => x.why === why).map(x => nm(x.item)).join(', ')}</b>: ${esc(why)}.</p>`).join('')}${rp.added.map(x => `<p>App thêm ${x.items.map(nm).join(', ')}: ${esc(x.why)}.</p>`).join('')}</div>`;
     if (wantChanged(t)) h += `<div class="remind"><span>Món muốn mang đã đổi, lịch dưới đây chưa theo.</span><button data-act="t-plan">Soạn lại</button></div>`;
-    if (out.length) h += `<p class="warn">Chưa xếp được: ${out.map(i => esc(i.name || R.CATS[i.cat])).join(', ')}. Thử thêm ngày hoặc bớt món đã chọn.</p>`;
     h += `<h2>Lịch mặc</h2><div class="days">${t.days.map((d, n) => {
       const its = d.ids.map(byId).filter(Boolean), date = T.dateAdd(t.start, n);
       return `<button type="button" data-act="t-day" data-v="${n}"${date === now ? ' class="now"' : ''}><span class="cover">${its.filter(i => ['top', 'bottom', 'coat', 'shoes'].includes(i.cat)).slice(0, 4).map(i => safeImg(i.photo) ? `<img${raw(i.photo)} src="${safeImg(i.photo)}" alt="${esc(i.name)}">` : dot(R.COLORS[i.color]?.[1])).join('') || '<small>Chưa có đồ hợp</small>'}</span>
         <b>Ngày ${n + 1}</b><small>${shortDate(date)} · ${d.type === 'beach' ? 'Đi biển' : 'Đi phố'}${isWorn(n) ? ' · Đã mặc' : ''}</small></button>`;
     }).join('')}</div>`;
-    const p = T.packing(data.items, t.days, t.place), all = p.list.length + p.extras.length;
+    const p = T.packing(data.items, t.days, t.place); p.list.push(...out.map(item => ({ item, on: [] }))); const all = p.list.length + p.extras.length;
     const key = x => x.item ? x.item.id : 'x:' + x.split(':')[0], done = p.list.concat(p.extras).filter(x => t.checked.includes(key(x))).length;
     const tick = (k, body) => `<button type="button" class="tick" role="checkbox" aria-checked="${t.checked.includes(k)}" data-act="t-check" data-id="${esc(k)}"><i></i>${body}</button>`;
-    h += `<h2>Xếp vali · ${done}/${all}</h2>${p.list.map(x => tick(key(x), `<span class="mini">${safeImg(x.item.photo) ? `<img${raw(x.item.photo)} src="${safeImg(x.item.photo)}" alt="">` : dot(R.COLORS[x.item.color]?.[1])}</span><span>${esc(x.item.name || R.CATS[x.item.cat])}<small>Ngày ${x.on.join(', ')}</small></span>`)).join('')}
+    h += `<h2>Xếp vali · ${done}/${all}</h2>${p.list.map(x => tick(key(x), `<span class="mini">${safeImg(x.item.photo) ? `<img${raw(x.item.photo)} src="${safeImg(x.item.photo)}" alt="">` : dot(R.COLORS[x.item.color]?.[1])}</span><span>${esc(x.item.name || R.CATS[x.item.cat])}<small>${x.on.length ? 'Ngày ' + x.on.join(', ') : 'Mang thêm, chưa xếp ngày nào'}${asked.length && !asked.includes(x.item) ? ' · app thêm' : ''}</small></span>`)).join('')}
       ${p.extras.map(x => tick(key(x), `<span>${esc(x)}</span>`)).join('')}`;
     return h + `<details${state.tripOpen ? ' open' : ''}><summary>Đổi ngày đi, thời tiết, món muốn mang</summary>${form}<p class="note">Soạn lại sẽ thay hết lịch mặc và dấu đã xếp.</p></details>
       <div class="row"><button class="danger" data-act="t-del">Xoá chuyến này</button></div>`;
@@ -240,7 +239,7 @@
     state.tripDay = n;
     const notes = d.note ? [d.note] : R.styleNotes(its, { occasion: d.type, place: t.place, dresscode: 'free', style: 'basic' });
     openSheet(`Ngày ${n + 1}, ${shortDate(date)}`, `${its.length ? board(its, its.some(i => i.onePiece), 'none') : '<p class="warn">Không còn món hợp cho ngày này. Thử đổi đi phố hoặc đi biển.</p>'}
-      ${d.auto ? '<p class="note">Bộ này app tự ghép vì hết bộ phối sẵn hợp.</p>' : ''}
+      ${d.auto ? `<p class="note">${d.own ? 'Bộ này app ghép quanh món bạn chọn.' : 'Bộ này app tự ghép vì hết bộ phối sẵn hợp.'}</p>` : ''}
       ${notes.map(x => `<div class="line">${esc(x)}</div>`).join('')}
       <p class="note">${its.map(i => esc(i.name || R.CATS[i.cat])).join(', ')}</p>
       ${worn ? '' : `<div class="row"><button data-act="t-swap">Đổi bộ khác</button><button data-act="t-type">${d.type === 'beach' ? 'Đổi thành đi phố' : 'Đổi thành đi biển'}</button></div>`}
@@ -249,13 +248,13 @@
   function changeDay(n, type) {
     const t = state.trip, days = t.days.map((d, k) => k === n && type ? { ...d, type } : d);
     const old = t.days[n].look; if (old) state.tripSeen.add(old);
-    const opts = { must: (t.want || []).map(byId).filter(Boolean), seen: state.tripSeen, seenAuto: state.tripAuto, rejected: readRejected() }, shape = tripShape({ ...t, days });
+    const opts = { must: (t.want || []).map(byId).filter(Boolean), seen: state.tripSeen, seenAuto: state.tripAuto, rejected: readRejected(), sour }, shape = tripShape({ ...t, days });
     let next = T.swapDay(tasteLooks(days[n].type), data.items, data.log, shape, days, n, opts);
     if (!next) { toast('Hết đồ hợp cho ngày này'); return; }
     // Đi hết vòng bộ phối sẵn thì quay lại từ đầu, khỏi phải tự ghép.
-    if (next.auto && state.tripSeen.size > 1) { state.tripSeen.clear(); if (!type && old) state.tripSeen.add(old); const again = T.swapDay(tasteLooks(days[n].type), data.items, data.log, shape, days, n, opts); if (again && !again.auto) next = again; }
+    if (next.auto && !next.own && state.tripSeen.size > 1) { state.tripSeen.clear(); if (!type && old) state.tripSeen.add(old); const again = T.swapDay(tasteLooks(days[n].type), data.items, data.log, shape, days, n, opts); if (again && !again.auto) next = again; }
     const list = t.days.slice(); list[n] = next; const packed = new Set(list.flatMap(d => d.ids));
-    saveTrip({ ...t, days: list, checked: t.checked.filter(k => k.startsWith('x:') || packed.has(k)) });
+    saveTrip({ ...t, days: list, checked: t.checked.filter(k => k.startsWith('x:') || packed.has(k) || (t.want || []).includes(k)) });
     render(); daySheet(n);
   }
 
@@ -739,10 +738,10 @@
           const f = state.tripForm;
           if (!/^\d{4}-\d{2}-\d{2}$/.test(f.start)) return toast('Chọn ngày đi trước nha');
           if (T.dateAdd(f.start, f.days - 1) < today()) return toast('Chuyến này qua rồi, chọn lại ngày đi');
-          if (state.trip && !confirmTap(btn, 'Bấm lần nữa để thay')) return;
+          if (state.trip && (state.trip.checked.length || state.trip.days.some((_, n) => isWorn(n))) && !confirmTap(btn, 'Bấm lần nữa để thay')) return;
           const shape = { start: f.start, place: f.place, types: T.dayTypes(f.days, f.beach) };
           const past = (state.trip ? [carried(state.trip)] : []).concat(readPast().filter(x => x.start !== state.trip?.start).map(x => x.ids));
-          const days = T.plan(tasteLooks('travel'), data.items, data.log, shape, { rejected: readRejected(), past, must: f.want.map(byId).filter(Boolean) });
+          const days = T.plan(tasteLooks('travel'), data.items, data.log, shape, { rejected: readRejected(), past, sour, must: f.want.map(byId).filter(Boolean) });
           if (!days.some(d => d.ids.length)) return toast('Tủ chưa đủ đồ để soạn');
           saveTrip({ start: f.start, place: f.place, days, checked: [], want: f.want.slice() }); state.tripOpen = false; state.formFor = f.start + days.length;
           if (sheet.open) sheet.close(); state.tripSeen.clear(); state.tripAuto.clear(); render(); window.scrollTo(0, 0); break;
