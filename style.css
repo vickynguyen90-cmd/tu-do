@@ -179,3 +179,6 @@ summary .dot{margin-right:3px}
 .mixcard .chips{margin:4px 0 10px}.mixcard summary{font-size:16px}
 .pal{flex:none;display:grid;gap:2px;width:64px}.pal i{aspect-ratio:1;border-radius:2px;opacity:.45}.pal i.on{opacity:1;outline:2px solid var(--ink,#1d1d1d);outline-offset:0}
 .pal.full{width:96px}.pal.full i{opacity:1}
+.mkfit{display:block;width:100%;text-align:left;background:#e9dfd3;color:#1f1d1b;border:0;border-radius:18px;padding:12px;margin:4px 0 12px}.mkfit small{display:block;margin-top:8px;color:#5c544c}
+.mkpics{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mkpics img{width:56px;height:68px;object-fit:contain}
+.dots{display:flex;gap:3px;flex:none}.stock{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}

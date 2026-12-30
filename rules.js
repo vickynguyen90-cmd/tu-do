@@ -313,7 +313,7 @@
   }
 
   // ---------- Make up ----------
-  const COSMETICS = { lip: 'Son', blush: 'Má hồng', eye: 'Phấn mắt', liner: 'Kẻ mắt', nail: 'Sơn móng' };
+  const COSMETICS = { lip: 'Son', blush: 'Má hồng', eye: 'Phấn mắt' };
   const INTENSITY = { 1: 'Nhẹ', 2: 'Vừa', 3: 'Đậm' };
 
   function hsl(hex) {
@@ -346,36 +346,6 @@
     return w > c ? 'warm' : c > w ? 'cool' : 'neutral';
   }
 
-  function suggestMakeup(cosmetics, items, ctx, opts = {}) {
-    const rand = opts.random || Math.random;
-    const tone = opts.tone || outfitTone(items);   // má đã chọn tông nào thì son, mắt theo tông đó
-    let level = targetLevel(ctx);
-    if (ctx.dresscode === 'pastel' || ctx.occasion === 'home') level = 1;
-    const out = [];
-    for (const type of Object.keys(COSMETICS)) {
-      const options = [];
-      for (const c of cosmetics.filter(c => c.type === type)) {
-        if (!c.shades.length) continue;
-        const shades = c.shades.map(sh => {
-          const t = shadeTone(sh.hex);
-          return { sh, s: tone === 'neutral' || t === 'neutral' ? 1 : t === tone ? 2 : -1 };
-        }).sort((a, b) => b.s - a.s);
-        let chosen = [shades[0].sh];
-        // Phấn mắt: một ô nền sáng và một ô nhấn đậm hơn, ưu tiên cùng tông.
-        if (type === 'eye' && shades.length > 1) {
-          const top = shades.slice(0, Math.max(2, shades.filter(x => x.s === shades[0].s).length)).map(x => x.sh);
-          top.sort((a, b) => hsl(b.hex).l - hsl(a.hex).l);
-          chosen = [top[0], top[top.length - 1]];
-        }
-        const score = shades[0].s * 2 - Math.abs((c.intensity || 2) - level) * 2 + rand() * (opts.shuffle ? 6 : 0.5);
-        options.push({ cosmetic: c, shades: chosen, score });
-      }
-      options.sort((a, b) => b.score - a.score);
-      if (options.length) out.push({ type, cosmeticId: options[0].cosmetic.id, name: options[0].cosmetic.name, shades: options[0].shades });
-    }
-    return { tone, level, picks: out };
-  }
-
-  const api = { isVest, isOver, isThin, isWide, tripShirt, harmonious, shoeBlocked, fitsOccasion, shoeBlocked, colorCount, isBlazer, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
+  const api = { isVest, isOver, isThin, isWide, tripShirt, harmonious, shoeBlocked, fitsOccasion, shoeBlocked, colorCount, isBlazer, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

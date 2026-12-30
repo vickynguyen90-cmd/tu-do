@@ -105,6 +105,35 @@
   // Gu của người dùng: tươi, trong, sáng màu. Các cách trầm này vẫn có, nhưng ra ít.
   const DEEP = new Set(['x4', 'x5', 's6', 'lx2', 'lx5', 'lx10', 'lx11', 'ls7', 'ls8', 'ex13', 'ex14', 'ex15']);
 
+  // Màu nổi nhất của bộ đồ quyết định tông và các cách được ưu tiên.
+  const LINKS = {
+    pink: ['cool', 'hồng', ['x7', 'lx7', 'lx13', 'x6', 'x10', 'x13', 'x14', 'lx3', 'lx4', 'lx6', 'lx16', 'ex4', 'ex8', 'ex10']],
+    red: ['cool', 'đỏ', ['x9', 'x7', 'x13', 'x16', 'lx17', 'lx18', 'lx13', 'ex2', 'ex8', 'ex11']],
+    cool: ['cool', 'xanh, tím', ['x16', 'lx13', 'lx16', 'x9', 'x13', 'x14', 'lx4', 'lx6', 'lx17', 'ex2', 'ex6', 'ex8']],
+    green: ['warm', 'xanh lá', ['x2', 'lx20', 'ex12', 'x1', 'x11', 'x12', 'lx9', 'lx14', 'lx19', 'ex1', 'ex7', 'ex9']],
+    sunny: ['warm', 'cam, vàng', ['x2', 'x11', 'ex1', 'ex3', 'ex7', 'ex12', 'x1', 'x12', 'x15', 'lx9', 'lx14', 'lx15', 'ex5', 'ex9']],
+    earth: ['warm', 'be, nâu', ['x12', 'lx15', 'lx20', 'ex7', 'x2', 'x11', 'x15', 'lx1', 'lx12', 'lx19', 'ex3', 'ex9', 'ex12']],
+    grey: ['cool', 'xám, xanh jean, navy', ['x13', 'lx13', 'lx18', 'ex11', 'x9', 'x14', 'x16', 'lx3', 'lx4', 'lx17', 'ex2', 'ex6', 'ex8']],
+    dark: ['', 'đen', ['x7', 'x11', 'lx3', 'lx12', 'ex11', 'ex12', 'x12', 'x13', 'x16', 'lx7', 'lx13', 'lx14', 'lx16', 'ex2', 'ex7', 'ex8']],
+    white: ['', 'trắng', ['x16', 'lx14', 'lx15', 'lx16', 'ex7', 'ex8', 'x11', 'x12', 'x13', 'lx6', 'lx9', 'lx12', 'ex1', 'ex2', 'ex10']],
+  };
+  const ACCENT = { pink: 'pink', red: 'red', blue: 'cool', purple: 'cool', green: 'green', orange: 'sunny', yellow: 'sunny' };
+  // Món gần mặt được xét trước: áo, áo khoác, rồi tới quần váy.
+  function link(items) {
+    const wear = ['top', 'coat', 'bottom'].flatMap(c => items.filter(i => i.cat === c)), hot = wear.find(i => ACCENT[i.color]);
+    const tone = R.outfitTone(items), has = c => wear.some(i => i.color === c);
+    const key = hot ? ACCENT[hot.color] : tone === 'warm' ? 'earth' : tone === 'cool' ? 'grey' : has('black') ? 'dark' : 'white';
+    return { key, tone: LINKS[key][0] || 'neutral', color: LINKS[key][1], like: LINKS[key][2], item: hot || null };
+  }
+  // Nói vì sao make up này đi với bộ này, theo đúng cách đã chọn.
+  function why(items, mixes) {
+    const l = link(items), t = mixes.filter(Boolean).map(m => m.tone).filter(x => x !== 'neutral');
+    if (!items.length || !mixes.some(Boolean)) return '';
+    const start = l.item ? `${l.item.name} là màu nổi nhất của bộ` : l.key === 'dark' ? 'Bộ này chủ yếu màu đen' : l.key === 'white' ? 'Bộ này sáng và ít màu' : `Bộ này ngả ${l.color}`;
+    const tone = t.length && t.every(x => x === t[0]) ? (t[0] === 'warm' ? 'make up đi tông đào, nâu ấm' : 'make up đi tông hồng mát') : 'make up pha cả hồng và đào';
+    return `${start}, nên ${tone}${l.key === 'dark' ? ' cho mặt sáng lên' : l.item ? ' cho ăn với món đó' : ' cho liền màu với đồ'}.`;
+  }
+
   const textureOf = c => !TEXTURES[c.type] ? '' : TEXTURES[c.type][c.texture] ? c.texture : DEFAULT[c.type];
   const order = c => Object.keys(TEXTURES[c.type] || {}).indexOf(textureOf(c));
   // Ô được chỉ trong bảng; bảng bị xoá bớt ô thì vẫn nhận đúng ô còn lại.
@@ -147,14 +176,14 @@
   // mode: 'mix' ưu tiên nhiều màu, 'one' chỉ một màu.
   function suggest(cosmetics, items, ctx, opts = {}) {
     const rand = opts.random || Math.random, list = all(cosmetics, opts.type), avoid = opts.avoid || [];
-    const tone = opts.tone || R.outfitTone(items), level = ctx.occasion === 'party' && ctx.dresscode !== 'pastel' ? 2 : 1;
+    const l = link(items), tone = opts.tone || l.tone, level = ctx.occasion === 'party' && ctx.dresscode !== 'pastel' ? 2 : 1;
     const light = ctx.place === 'hot' || ctx.occasion === 'beach';
     let pool = list.filter(m => opts.mode === 'one' ? m.steps.length === 1 : m.steps.length > 1);
     if (light) { const p = pool.filter(m => m.steps.length <= 2); if (p.length) pool = p; }
     if (!pool.length) pool = list;
     if (!pool.length) return null;
     const score = m => (m.occ.includes(ctx.occasion) ? 3 : m.occ.length ? -6 : 0) + (tone === 'neutral' || m.tone === 'neutral' ? 0 : m.tone === tone ? 2.5 : -2.5)
-      - (DEEP.has(m.id) ? 3 : 0)
+      - (DEEP.has(m.id) ? 3 : 0) + (l.like.includes(m.id) && (ctx.occasion === 'work' || light || m.steps.length > 2) ? 1.2 : 0)
       // Đi làm thì nhẹ, ít lớp; đi chơi thì đủ lớp và có bắt sáng.
       + (ctx.occasion === 'work' ? (m.steps.length > 2 ? -3 : 0) : !light && m.steps.length > 2 ? 2.5 : 0)
       - (opts.with === 3 && m.level === 3 ? 8 : 0)   // má đã đậm thì môi dịu lại
@@ -162,6 +191,6 @@
     return pool.map(m => [score(m), m]).sort((a, b) => b[0] - a[0])[0][1];
   }
 
-  const api = { TEXTURES, MIXES, DEEP, shadeOf, textureOf, all, tips, suggest };
+  const api = { TEXTURES, MIXES, DEEP, shadeOf, textureOf, all, tips, suggest, link, why };
   if (typeof module !== 'undefined') module.exports = api; else root.Mix = api;
 })(this);

@@ -94,7 +94,7 @@
 
   // Nhớ bộ đang xem để tắt app mở lại trong ngày vẫn còn.
   function keepOutfit() {
-    if (state.outfit) localStorage.setItem('outfit', JSON.stringify({ date: today(), outfit: state.outfit }));
+    if (state.outfit) localStorage.setItem('outfit', JSON.stringify({ date: today(), outfit: state.outfit, face: Object.fromEntries(faceMixes().map(([t, m]) => [t, m.id])) }));
     else localStorage.removeItem('outfit');
   }
   // Món chọn trước, nhớ trong ngày. Mỗi loại một món.
@@ -156,6 +156,7 @@
       const ids = k.outfit.ids.filter(byId);
       if (!ids.length) return;
       state.outfit = { ...k.outfit, ids, missing: k.outfit.missing.filter(c => R.CATS[c]) }; mix(false);
+      for (const t of Object.keys(FACE)) { const m = Mix.all(data.cosmetics, t).find(x => x.id === k.face?.[t]); if (m) state.makeup.mixes[t] = m; }
     } catch { /* dữ liệu nhớ bị hỏng thì bỏ qua */ }
   }
 
@@ -299,14 +300,8 @@
     h += `<div class="chips swap">${slots.filter(cat => !items.some(i => i.cat === cat)).map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">+ ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
     const notes = o.note ? [o.note] : R.styleNotes(items, state.ctx);
     if (notes.length) h += `<h2>Mặc sao cho đẹp</h2>${notes.map(n => `<div class="line">${esc(n)}</div>`).join('')}`;
-    h += `<h2>Make up đi kèm</h2>`;
-    const picks = state.makeup?.picks || [];
-    const mixes = Object.entries(state.makeup?.mixes || {}).filter(([, m]) => m);
-    h += mixes.map(([type, m]) => mixCard(type, m)).join('');
-    h += picks.length ? picks.map(p => `<div class="line">${p.shades.map(s => dot(s.hex)).join('')}<span><b>${R.COSMETICS[p.type]}</b> ${esc(p.name)}
-      <span class="note">${esc(p.shades.map(s => s.label).filter(Boolean).join(' + '))}</span></span></div>`).join('')
-      : mixes.length ? '' : `<p class="note">Chưa có mỹ phẩm. Thêm ở mục Make up.</p>`;
-    return h + (picks.length || mixes.length ? '<div class="row"><button data-act="remix">Đổi make up</button></div>' : '');
+    h += `<h2>Make up đi kèm</h2>${makeupLines()}`;
+    return h;
   }
 
   // Bày cả bộ lên một bảng trắng như trang tạp chí; chạm vào món để đổi.
@@ -344,11 +339,33 @@
       ${list.length ? '' : '<p class="note">Chưa có món nào ở đây.</p>'}`}`;
   }
 
+  const FACE = { eye: 'Mắt', blush: 'Má', lip: 'Môi' };
+  const faceMixes = () => Object.keys(FACE).map(t => [t, state.makeup?.mixes[t]]).filter(([, m]) => m);
+  const myCosmetics = () => data.cosmetics.filter(c => R.COSMETICS[c.type]);
+  // Bản gọn ở màn Hôm nay, chạm vào thì mở cách đánh từng bước.
+  function makeupLines() {
+    const m = faceMixes();
+    return m.length ? `${m.map(([t, x]) => `<button type="button" class="line" data-act="mk-open" data-v="${t}"><span class="dots">${x.steps.map(s => dot(safeHex(s.shade.hex))).join('')}</span><span style="flex:1"><b>${FACE[t]}</b> ${esc(x.name)}</span><span class="note">›</span></button>`).join('')}
+      <div class="row"><button data-act="remix">Đổi make up</button><button data-act="mk-open">Xem cách đánh</button></div>`
+      : '<p class="note">Chưa có mỹ phẩm. Thêm ở mục Make up.</p>';
+  }
   function viewMakeup() {
+    const items = (state.outfit?.ids || []).map(byId).filter(Boolean), m = faceMixes(), n = myCosmetics().length;
+    let h = header(items.length ? `${R.OCCASIONS[state.ctx.occasion]} · ${R.PLACES[state.ctx.place]}` : dateLine(), 'Make up');
+    if (!n) h += '<p class="note">Chưa có mỹ phẩm nào. Vào Đã lưu, bấm Nhập thêm đồ, hoặc tự thêm ở dưới.</p>';
+    else if (!items.length) h += `<p>Chọn bộ đồ trước, tui phối mắt, má, môi theo bộ đó.</p>
+      <div class="row"><button data-act="mk-outfit">Qua chọn đồ</button>${data.items.length ? '<button class="primary" data-act="suggest">Gợi ý luôn cho tui</button>' : ''}</div>`;
+    else h += `<button type="button" class="mkfit" data-act="mk-outfit"><span class="mkpics">${items.map(i => safeImg(i.photo) ? `<img${raw(i.photo)} src="${safeImg(i.photo)}" alt="${esc(i.name || R.CATS[i.cat])}">` : dot(R.COLORS[i.color]?.[1])).join('')}</span><small>Bộ đang chọn, chạm để đổi ›</small></button>
+      <p>${esc(Mix.why(items, m.map(x => x[1])))}</p>
+      <p class="note">Đánh mắt trước để phấn rơi còn lau được, rồi tới má, môi sau cùng.</p>
+      ${m.map(([t, x], k) => mixCard(t, x, k + 1)).join('')}
+      <div class="row"><button class="primary" data-act="remix">Đổi make up</button></div>`;
+    return h + `<details class="stock" data-mix="stock"${!n || state.mixOpen?.stock ? ' open' : ''}><summary>Kho mỹ phẩm · ${n} món</summary>${stock()}</details>`;
+  }
+  function stock() {
     const list = data.cosmetics.filter(c => c.type === state.cfilter);
-    return `${header(data.cosmetics.length + ' món', 'Make up')}
-      ${chips(R.COSMETICS, state.cfilter, 'cfilter')}
-      <div class="row"><button class="primary" data-act="add-cos">Thêm mỹ phẩm</button></div>
+    return `${chips(R.COSMETICS, state.cfilter, 'cfilter')}
+      <div class="row"><button data-act="add-cos">Thêm mỹ phẩm</button></div>
       <h2>${R.COSMETICS[state.cfilter]}</h2>
       ${list.map(c => `<button type="button" class="line" data-act="edit-cos" data-id="${esc(c.id)}">${c.shades.length > 4 ? `<span class="pal full" style="grid-template-columns:repeat(${Number(c.cols) || 5},1fr)">${c.shades.map(s => `<i style="background:${safeHex(s.hex)}"></i>`).join('')}</span>` : c.shades.map(s => dot(s.hex)).join('')}<span>${esc(c.name)} <span class="note">· ${R.INTENSITY[c.intensity].toLowerCase()}</span></span></button>`).join('')
         || '<p class="note">Chưa có món nào.</p>'}
@@ -412,16 +429,18 @@
     ? `<span class="pal" style="grid-template-columns:repeat(${Number(c.cols)},1fr)" role="img" aria-label="Hàng ${Math.ceil(pan / c.cols)}, ô ${(pan - 1) % c.cols + 1}">${c.shades.map(x => `<i style="background:${safeHex(x.hex)}"${x.pan === pan ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
   const stepKind = s => s.pan ? (s.cosmetic.cols ? `hàng ${Math.ceil(s.pan / s.cosmetic.cols)}, ô ${(s.pan - 1) % s.cosmetic.cols + 1}` : '') : (Mix.TEXTURES[s.cosmetic.type]?.[Mix.textureOf(s.cosmetic)] || '').toLowerCase();
   const mixSteps = m => m.steps.map((s, n) => `<div class="line"><b class="stepno">${n + 1}</b>${dot(safeHex(s.shade.hex))}<span style="flex:1"><b>${esc(s.pan ? s.shade.label : s.cosmetic.name)}</b> <span class="note">${s.pan ? esc(s.cosmetic.name) + ', ' : '· '}${stepKind(s)}</span><br>${esc(s.zone)}<br><span class="note">${esc(s.role)}</span></span>${palette(s.cosmetic, s.pan)}</div>`).join('');
-  function mixCard(type, m) {
+  function mixCard(type, m, step) {
     const eye = type === 'eye';
-    return `<details class="mixcard" data-mix="${type}"${(state.mixOpen ||= {})[type] === false ? '' : ' open'}><summary>${m.steps.map(s => dot(safeHex(s.shade.hex))).join('')} ${R.COSMETICS[type]}: ${esc(m.name)}</summary>
+    return `<details class="mixcard" data-mix="${type}"${(state.mixOpen ||= {})[type] === false ? '' : ' open'}><summary>${m.steps.map(s => dot(safeHex(s.shade.hex))).join('')} ${step}. ${FACE[type]}: ${esc(m.name)}</summary>
       ${chips(eye ? { mix: 'Nhiều ô', one: 'Một ô' } : { mix: 'Mix nhiều màu', one: 'Một màu' }, mixMode(type), 'mix-' + type)}
       ${mixSteps(m)}<ul class="tips">${Mix.tips(m, state.ctx).map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>`;
   }
   document.addEventListener('toggle', ev => { const t = ev.target.dataset?.mix; if (t) (state.mixOpen ||= {})[t] = ev.target.open; }, true);
-  function mix(shuffle) {
+  // only: chỉ chọn lại một phần, hai phần kia giữ nguyên.
+  function mix(shuffle, only) {
     const items = state.outfit.ids.map(byId).filter(Boolean), seen = state.mixSeen ||= {};
     const pick = (type, opts) => {
+      if (only && only !== type) return state.makeup?.mixes[type] || null;
       const last = shuffle ? seen[type] || [] : [], m = Mix.suggest(data.cosmetics, items, state.ctx, { type, mode: mixMode(type), avoid: last, ...opts });
       seen[type] = m ? [...last, m.id].slice(-4) : [];
       return m;
@@ -429,7 +448,7 @@
     // Má chọn trước, son theo tông má; má đậm thì son dịu lại.
     const blush = pick('blush'), lip = pick('lip', { tone: blush?.tone, with: blush?.level }), tone = blush?.tone || (lip?.tone === 'neutral' ? undefined : lip?.tone);
     const eye = pick('eye', { tone, with: Math.max(blush?.level || 0, lip?.level || 0) });
-    state.makeup = { ...R.suggestMakeup(data.cosmetics.filter(c => !Mix.MIXES[c.type]), items, state.ctx, { shuffle, tone }), mixes: { eye, blush, lip } };
+    state.makeup = { mixes: { eye, blush, lip } };
   }
 
   async function wear(date = today()) {
@@ -629,7 +648,7 @@
     if (j) for (const s of ['wish', 'worn']) j[s] ??= []; // file cũ chưa có hai mục này
     const ok = j && j.app === 'tu-do' && DB.STORES.every(s => Array.isArray(j[s]) && j[s].every(v => v && typeof v.id === 'string'))
       && j.items.every(i => R.CATS[i.cat] && R.COLORS[i.color])
-      && j.cosmetics.every(c => R.COSMETICS[c.type] && R.INTENSITY[c.intensity] && Array.isArray(c.shades))
+      && j.cosmetics.every(c => (R.COSMETICS[c.type] || ['liner', 'nail'].includes(c.type)) && R.INTENSITY[c.intensity] && Array.isArray(c.shades))
       && j.log.every(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && Array.isArray(e.itemIds))
       && j.saved.every(s => Array.isArray(s.itemIds)) && j.wish.every(okWish) && (j.dislikes === undefined || Taste.ok(j.dislikes))
       && j.worn.every(w => Array.isArray(w.itemIds) && safeImg(w.photo) && /^\d{4}-\d{2}-\d{2}$/.test(w.date))
@@ -701,6 +720,8 @@
           await DB.del('worn', id); data.worn = data.worn.filter(w => w.id !== id); sheet.close(); render(); break;
         case 'unreject': localStorage.removeItem('rejected'); render(); toast('Đã hiện lại'); break;
         case 'remix': mix(true); render(); break;
+        case 'mk-outfit': state.tab = 'today'; render(); window.scrollTo(0, 0); break;
+        case 'mk-open': if (v) (state.mixOpen ||= {})[v] = true; state.tab = 'makeup'; render(); window.scrollTo(0, 0); if (v) $(`[data-mix="${v}"]`)?.scrollIntoView(); break;
         case 'wear': await wear(); break;
         case 'wear-yesterday': await wear(dayOff(-1)); break;
         case 'save': {
@@ -787,7 +808,7 @@
         case 'edit-cos': cosForm(data.cosmetics.find(c => c.id === id)); break;
         case 'c-type': cdraft.type = v; drawCosForm(); break;
         case 'c-tex': cdraft.texture = v; drawCosForm(); break;
-        case 'mix-blush': case 'mix-lip': case 'mix-eye': localStorage.setItem('mixMode-' + act.slice(4), v); state.mixSeen = {}; mix(false); render(); break;
+        case 'mix-blush': case 'mix-lip': case 'mix-eye': localStorage.setItem('mixMode-' + act.slice(4), v); state.mixSeen = {}; mix(false, act.slice(4)); render(); break;
         case 'c-int': cdraft.intensity = Number(v); drawCosForm(); break;
         case 'c-add': addShade('#c4675a'); break;
         case 'c-remove': cdraft.shades.splice(Number(v), 1); drawCosForm(); break;
