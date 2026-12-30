@@ -161,3 +161,8 @@ h2.tag{display:flex;align-items:baseline;justify-content:space-between;gap:8px}h
 .score i{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;background:var(--ink);color:var(--bg)}
 .score.s1 i{background:none;border:1.5px solid var(--warn);color:var(--warn)}.score.s0 i{background:none;border:1.5px solid var(--danger);color:var(--danger)}
 .score b{font-weight:500}.score small{display:block;color:var(--soft);font-size:13px}
+.wishlink{margin:4px 0 0;color:var(--acc)}
+.duo{display:flex}.duo .quiet{flex:1}
+.thumb{width:52px;height:64px;object-fit:cover;border-radius:10px;flex:none}
+.shot{display:block;width:100%;max-height:62dvh;object-fit:contain;border-radius:16px;background:var(--tile)}
+.shotbtn{padding:0;border:0;background:none}.shotbtn img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px}

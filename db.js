@@ -1,13 +1,14 @@
 // Lưu toàn bộ dữ liệu trong IndexedDB trên máy, không gửi đi đâu.
 (function () {
   'use strict';
-  const STORES = ['items', 'cosmetics', 'log', 'saved'];
+  const STORES = ['items', 'cosmetics', 'log', 'saved', 'wish', 'worn'];
   const done = req => new Promise((ok, no) => { req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error); });
   const open = () => new Promise((ok, no) => {
-    const req = indexedDB.open('tu-do', 1);
-    req.onupgradeneeded = () => STORES.forEach(s => req.result.createObjectStore(s, { keyPath: 'id' }));
-    req.onsuccess = () => ok(req.result);
+    const req = indexedDB.open('tu-do', 2);
+    req.onupgradeneeded = () => STORES.forEach(s => { if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s, { keyPath: 'id' }); }); // thêm ngăn mới, giữ nguyên ngăn cũ
+    req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); ok(req.result); };
     req.onerror = () => no(req.error);
+    req.onblocked = () => no(new Error('app đang mở ở chỗ khác, tắt hẳn rồi mở lại giúp tui'));
   });
   let dbp;
   const db = () => dbp || (dbp = open());

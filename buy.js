@@ -7,6 +7,7 @@
   const isShort = i => R.isShorts(i) || /ngắn|hoa nhí/i.test(i.name || '');
   const kind = i => i.cat === 'bottom' ? (i.onePiece ? 'one' : isShort(i) ? 'short' : 'long') : i.cat === 'top' ? (R.isStraps(i) ? 'straps' : 'top') : i.cat;
   const sleeveless = i => R.isStraps(i) || /ba lỗ|sát nách|không tay/i.test(i.name || '');
+  const isFlat = i => i.cat === 'shoes' && /bệt|ballet|búp bê(?! thể thao)/i.test(i.name || '') && !/sandal/i.test(i.name || '');
   const NEUTRAL = Object.keys(R.COLORS).filter(c => R.COLORS[c][2] === 'neutral');
 
   // Dịp món này mặc được: theo lựa chọn, bỏ trống thì suy từ độ trang trọng.
@@ -70,6 +71,7 @@
     const rest = items.filter(i => i.id !== item.id), same = rest.filter(i => i.cat === item.cat), clothes = rest.filter(i => CLOTHES.includes(i.cat));
     const pool = CLOTHES.includes(item.cat) ? clothes : rest.filter(i => i.cat !== 'socks');
     const why = []; let off = 0, stray = false;
+    if (isFlat(item)) return { stray: true, flat: true, score: 0, why: ['Bạn không mang giày bệt.'] };
     const color = R.COLORS[item.color]?.[0].toLowerCase() || 'này';
     if (!NEUTRAL.includes(item.color) && item.color !== 'multi') {
       const c = share(pool, i => i.color === item.color);
@@ -105,6 +107,35 @@
     return { level, mix, style, use, twins, picks };
   }
 
-  const api = { judge, matches };
+  // Tủ đang thiếu gì: thử vài món cơ bản, giữ món ghép được nhiều hơn hẳn đồ cùng loại đang có.
+  const BASICS = [
+    ['Áo kiểu lịch sự', 'top', 2, ['work', 'date', 'party', 'cafe'], ['white', 'beige', 'navy', 'brown']],
+    ['Áo thun trơn', 'top', 1, ['cafe', 'travel', 'beach'], ['white', 'beige', 'black', 'grey', 'navy']],
+    ['Quần ống rộng', 'bottom', 2, ['work', 'cafe', 'date', 'party'], ['brown', 'navy', 'grey'], { fit: 'loose' }],
+    ['Chân váy dài', 'bottom', 2, ['work', 'cafe', 'date', 'party'], ['black', 'brown', 'navy', 'beige', 'denim']],
+    ['Đầm suông', 'bottom', 2, ['work', 'cafe', 'date', 'party'], ['black', 'brown', 'beige', 'denim'], { onePiece: true }],
+    ['Cardigan mỏng', 'coat', 1, ['cafe', 'travel', 'date'], ['white', 'black', 'grey', 'navy'], { fit: 'loose' }],
+    ['Sneaker', 'shoes', 1, ['cafe', 'travel', 'date'], ['white', 'black'], { needsSocks: true }],
+    ['Sandal cao gót', 'shoes', 3, ['work', 'date', 'party'], ['beige', 'white', 'brown']],
+    ['Túi xách', 'bag', 2, ['work', 'cafe', 'date'], ['white', 'black', 'beige', 'brown']],
+  ];
+  function gaps(items, log, looks) {
+    const mid = {};
+    for (const cat of ['top', 'bottom', 'coat', 'shoes', 'bag']) {
+      const n = items.filter(i => i.cat === cat).map(i => matches(i, items, looks).length).sort((a, b) => a - b);
+      mid[cat] = n.length ? n[n.length >> 1] : 0;
+    }
+    const out = [];
+    for (const [name, cat, formality, occasions, colors, more] of BASICS) {
+      const best = colors.map(color => {
+        const item = { id: 'thieu', name, cat, color, formality, occasions, ...more };
+        return { item, r: judge(item, items, log, looks) };
+      }).filter(x => x.r.level === 2).sort((a, b) => b.r.mix.count - a.r.mix.count)[0];
+      if (best && mid[cat] && best.r.mix.count >= mid[cat] * 1.2) out.push({ name: name + ' ' + R.COLORS[best.item.color][0].toLowerCase(), item: best.item, count: best.r.mix.count, occ: best.r.use.occ, gain: best.r.mix.count / mid[cat] });
+    }
+    return out.sort((a, b) => b.gain - a.gain).slice(0, 3);
+  }
+
+  const api = { judge, matches, gaps };
   if (typeof module !== 'undefined') module.exports = api; else root.Buy = api;
 })(this);

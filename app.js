@@ -1,9 +1,9 @@
 (function () {
   'use strict';
-  const R = window.Rules, L = window.Looks, T = window.Trip;
+  const R = window.Rules, L = window.Looks, T = window.Trip, Taste = window.Taste;
   const $ = (s, el = document) => el.querySelector(s);
   const view = $('#view'), sheet = $('#sheet');
-  const data = { items: [], cosmetics: [], log: [], saved: [] };
+  const data = { items: [], cosmetics: [], log: [], saved: [], wish: [], worn: [] };
   const state = {
     tab: 'today', filter: 'all', cfilter: 'lip',
     ctx: Object.assign({ occasion: 'work', place: 'mild', dresscode: 'free', style: 'basic' }, readCtx()),
@@ -54,6 +54,30 @@
   }
 
   const readRejected = () => { try { return new Set(JSON.parse(localStorage.getItem('rejected')) || []); } catch { return new Set(); } };
+
+  const readDislikes = () => { try { const l = JSON.parse(localStorage.getItem('dislikes')); return Taste.ok(l) ? l : []; } catch { return []; } };
+  const comboKey = ids => 'x:' + ids.slice().sort().join();
+
+  // ---------- Danh sách chờ mua ----------
+  const WAIT = 7;
+  const daysTo = d => Math.round((Date.parse(d) - Date.parse(today())) / 86400000);
+  const dueWish = () => data.wish.filter(w => daysTo(w.due) <= 0);
+  const okWish = w => R.CATS[w.item?.cat] && R.COLORS[w.item?.color] && Array.isArray(w.item.occasions) && /^\d{4}-\d{2}-\d{2}$/.test(w.due);
+  function wishSheet() {
+    const list = [...data.wish].sort((a, b) => a.due.localeCompare(b.due)), looks = tasteLooks(null, true), gap = data.items.length >= 15 ? Buy.gaps(data.items, data.log, looks) : [];
+    openSheet('Danh sách chờ mua', `
+      ${list.map(w => { const n = daysTo(w.due); return `<button type="button" class="line" data-act="wish-open" data-id="${esc(w.id)}"><span class="mini">${safeImg(w.item.photo) ? `<img${raw(w.item.photo)} src="${safeImg(w.item.photo)}" alt="">` : dot(R.COLORS[w.item.color][1])}</span><span><b>${esc(w.item.name || R.CATS[w.item.cat])}</b><br><small class="${n <= 0 ? 'warn' : 'note'}">${n <= 0 ? 'Tới hẹn rồi, còn muốn mua không?' : `Còn ${n} ngày nữa hãy quyết`}</small></span></button>`; }).join('') || `<p class="note">Chưa có món nào. Khi chấm một món, bấm "Để đó ${WAIT} ngày" thì nó nằm ở đây.</p>`}
+      <h2 class="tag">Tủ đang thiếu gì</h2>
+      ${gap.length ? `<p class="note">Có thêm mấy món này thì phối được nhiều hơn. Không gấp, cũng không cần mua hết.</p>${gap.map(g => `<div class="line">${dot(R.COLORS[g.item.color][1])}<span><b>${esc(g.name)}</b><br><small class="note">Ghép được ${g.count} ${['shoes', 'bag'].includes(g.item.cat) ? 'bộ' : 'cách'}: ${g.occ.map(o => SHORT_OCC[o].toLowerCase()).join(', ')}</small></span></div>`).join('')}` : '<p class="note">Tủ của bạn đang đủ đồ, chưa thấy thiếu món nào.</p>'}`);
+  }
+
+  // ---------- Ảnh mặc thật ----------
+  const mainKey = ids => ids.map(byId).filter(i => i && ['top', 'bottom', 'coat'].includes(i.cat)).map(i => i.id).sort().join();
+  const wornShots = ids => { const k = mainKey(ids); return k ? data.worn.filter(w => mainKey(w.itemIds) === k).sort((a, b) => b.date.localeCompare(a.date)) : []; };
+  function shotSheet(w) {
+    openSheet('Bạn mặc ngày ' + viDate(w.date), `<img class="shot" src="${safeImg(w.photo)}" alt="Ảnh bạn mặc bộ này">
+      <div class="row"><button data-act="shot-use" data-id="${esc(w.id)}">Xem bộ này</button><button class="danger" data-act="shot-del" data-id="${esc(w.id)}">Xoá ảnh</button></div>`);
+  }
 
   // ---------- Biểu tượng ----------
   const ICONS = {"work":"<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18\"/>","cafe":"<path d=\"M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3\"/>","party":"<path d=\"M5 4h14l-7 8zM12 12v8M8 20h8\"/>","date":"<path d=\"M12 20S4 14.6 4 9a4.2 4.2 0 0 1 8-1.8A4.2 4.2 0 0 1 20 9c0 5.600-8 11-8 11z\"/>","travel":"<rect x=\"5\" y=\"7\" width=\"14\" height=\"13\" rx=\"2\"/><path d=\"M9 7V4h6v3M9 11v5M15 11v5\"/>","beach":"<path d=\"M3 12a9 9 0 0 1 18 0zM12 12v7a2 2 0 0 0 4 0M12 3v0\"/>","home":"<path d=\"M4 11l8-7 8 7M6 10v10h12V10\"/>","today":"<path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.800-5.2L5 10l5.200-1.8zM19 16v4M17 18h4\"/>","closet":"<path d=\"M10 6a2 2 0 1 1 2 2v2l9 6.500a1 1 0 0 1-.6 1.800H3.600a1 1 0 0 1-.6-1.800L12 10\"/>","makeup":"<path d=\"M9 11h6v10H9zM10 11V6l4-3v8M8 15h8\"/>","saved":"<path d=\"M6 4h12v17l-6-4-6 4z\"/>","all":"<rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/>","top":"<path d=\"M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z\"/>","bottom":"<path d=\"M7 4h10l2 16h-5l-2-10-2 10H5z\"/>","coat":"<path d=\"M8 3L4 6v15h6V9zM16 3l4 3v15h-6V9zM8 3l4 6 4-6z\"/>","shoes":"<path d=\"M3 8l5 1 4 5 7 2a2 2 0 0 1 2 2v1H3z\"/>","socks":"<path d=\"M9 3h7v9l-5 7a3.500 3.500 0 0 1-5-5l3-3zM9 6h7\"/>","bag":"<path d=\"M4 9h16l-1 11H5zM9 9V7a3 3 0 0 1 6 0v2\"/>","acc":"<circle cx=\"7\" cy=\"14\" r=\"3.500\"/><circle cx=\"17\" cy=\"14\" r=\"3.500\"/><path d=\"M10.500 14a1.500 1.500 0 0 1 3 0M3.500 14L5 7M20.500 14L19 7\"/>","forgotten":"<circle cx=\"12\" cy=\"12\" r=\"8.500\"/><path d=\"M12 7v5l3 2\"/>","filter":"<path d=\"M4 7h16M7 12h10M10 17h4\"/>","down":"<path d=\"M8 4v10M8 14l3 6a2 2 0 0 0 3-2v-3h4a2 2 0 0 0 2-2.300l-1-6A2 2 0 0 0 17 5H8H4v9h4\"/>","refresh":"<path d=\"M19 8a8 8 0 0 0-14 1M5 4v5h5M5 16a8 8 0 0 0 14-1M19 20v-5h-5\"/>"};
@@ -160,6 +184,15 @@
       .filter(m => !L.lookOf(m.ids)?.occ.includes(m.occ[0])); // trùng bộ phối sẵn thì thôi, khỏi ra gấp đôi
     return L.LOOKS.concat(mine);
   }
+  // Bỏ bộ dính điều bạn đã chê: dính nặng thì né hẳn, dính nhẹ thì thỉnh thoảng mới ra.
+  function tasteLooks(occasion, all) {
+    const list = readDislikes(); if (!list.length) return allLooks();
+    return allLooks().filter(l => {
+      if (l.id.startsWith('s')) return true; // bộ bạn tự lưu thì luôn giữ
+      const its = l.ids.map(byId).filter(Boolean), n = Taste.score(list, its, occasion);
+      return n === 0 || (n === 1 && (all || Math.random() < 0.25));
+    });
+  }
   // Còn 1-2 ngày là đi thì để dành đồ trong vali, coi như đang nghỉ giặt.
   function dailyLog() {
     const t = state.trip, now = today();
@@ -217,10 +250,10 @@
     const t = state.trip, days = t.days.map((d, k) => k === n && type ? { ...d, type } : d);
     const old = t.days[n].look; if (old) state.tripSeen.add(old);
     const opts = { must: (t.want || []).map(byId).filter(Boolean), seen: state.tripSeen, seenAuto: state.tripAuto, rejected: readRejected() }, shape = tripShape({ ...t, days });
-    let next = T.swapDay(allLooks(), data.items, data.log, shape, days, n, opts);
+    let next = T.swapDay(tasteLooks(days[n].type), data.items, data.log, shape, days, n, opts);
     if (!next) { toast('Hết đồ hợp cho ngày này'); return; }
     // Đi hết vòng bộ phối sẵn thì quay lại từ đầu, khỏi phải tự ghép.
-    if (next.auto && state.tripSeen.size > 1) { state.tripSeen.clear(); if (!type && old) state.tripSeen.add(old); const again = T.swapDay(allLooks(), data.items, data.log, shape, days, n, opts); if (again && !again.auto) next = again; }
+    if (next.auto && state.tripSeen.size > 1) { state.tripSeen.clear(); if (!type && old) state.tripSeen.add(old); const again = T.swapDay(tasteLooks(days[n].type), data.items, data.log, shape, days, n, opts); if (again && !again.auto) next = again; }
     const list = t.days.slice(); list[n] = next; const packed = new Set(list.flatMap(d => d.ids));
     saveTrip({ ...t, days: list, checked: t.checked.filter(k => k.startsWith('x:') || packed.has(k)) });
     render(); daySheet(n);
@@ -243,6 +276,7 @@
       ${data.items.length ? wantBar() : ''}
       ${state.outfit ? '' : '<div class="row"><button class="primary" data-act="suggest">Gợi ý cho tui</button></div>'}`;
     if (needBackup()) h += `<div class="remind"><span>${localStorage.getItem('lastBackup') ? 'Hơn 2 tuần chưa sao lưu tủ đồ.' : 'Nhớ sao lưu tủ đồ, đồ chỉ nằm trên máy này.'}</span><button data-act="export">Sao lưu</button><button data-act="backup-later">Để sau</button></div>`;
+    if (dueWish().length) h += `<div class="remind"><span>${dueWish().length} món chờ mua đã tới hẹn. Còn muốn mua không?</span><button data-act="wish">Xem</button></div>`;
     if (data.items.length) h += tripCard();
     if (!data.items.length) return h + `<p class="note">Tủ còn trống. Qua mục Tủ đồ để thêm vài món: ít nhất một áo, một quần hoặc váy và một đôi giày.</p>`;
     const o = state.outfit;
@@ -256,11 +290,13 @@
     if (!o.look) h += R.ruleWarnings(items, state.ctx).map(w => `<p class="warn">${w}</p>`).join('');
     h += board(items, onePiece);
     h += `<div class="actions">
-      ${o.look?.startsWith('p') ? `<button data-act="reject" aria-label="Bộ này xấu, đừng gợi ý nữa">${icon('down')}</button>` : ''}
+      ${!o.look?.startsWith('s') && !o.missing.length ? `<button data-act="reject" aria-label="Chê bộ này">${icon('down')}</button>` : ''}
       <button data-act="save" aria-label="Lưu bộ">${icon('saved')}</button>
       <button data-act="again" aria-label="Đổi bộ khác">${icon('refresh')}</button>
       <button class="primary" data-act="wear">Mặc bộ này</button></div>
-      <button class="quiet" data-act="wear-yesterday">Hôm qua tui mặc bộ này</button>`;
+      <div class="duo"><button class="quiet" data-act="wear-yesterday">Hôm qua tui mặc</button><button class="quiet" data-act="shot-add">Thêm ảnh mặc thật</button></div><input type="file" id="wphoto" accept="image/*" hidden>`;
+    const shots = wornShots(o.ids);
+    if (shots.length) h += `<button type="button" class="line" data-act="shot-open" data-id="${esc(shots[0].id)}"><img class="thumb" src="${safeImg(shots[0].photo)}" alt=""><span><b>Bạn mặc bộ này rồi</b><br><small class="note">${viDate(shots[0].date)}, chạm để xem ảnh</small></span></button>`;
     h += `<div class="chips swap">${slots.filter(cat => !items.some(i => i.cat === cat)).map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">+ ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
     const notes = o.note ? [o.note] : R.styleNotes(items, state.ctx);
     if (notes.length) h += `<h2>Mặc sao cho đẹp</h2>${notes.map(n => `<div class="line">${esc(n)}</div>`).join('')}`;
@@ -302,6 +338,7 @@
       ${circles({ all: 'Tất cả', ...R.CATS, forgotten: 'Bị quên' }, state.filter, 'filter')}
       <button class="fab" data-act="add-item" aria-label="Thêm món"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" class="wantadd" data-act="buy"><i>?</i><span>Có nên mua không?<small>Đang ở tiệm thì chấm thử trước khi mua</small></span></button>
+      <button type="button" class="quiet wishlink" data-act="wish">Danh sách chờ mua${data.wish.length ? ' · ' + data.wish.length : ''}, tủ đang thiếu gì ›</button>
       ${state.filter === 'forgotten' ? viewForgotten() : `<div class="grid three">${list.map(i => tile(i, 'edit-item')).join('')}</div>
       ${list.length ? '' : '<p class="note">Chưa có món nào ở đây.</p>'}`}`;
   }
@@ -325,6 +362,8 @@
       ${data.saved.length ? `<div class="looks">${data.saved.map(s => `<div><button type="button" class="cover" data-act="use-saved" data-id="${esc(s.id)}" aria-label="Xem ${names(s.itemIds)}">${cover(s.itemIds)}</button>
         <div class="cap"><span>${esc(SHORT_OCC[okCtx(s.ctx || {}).occasion] || '')}</span><button class="danger" data-act="del-saved" data-id="${esc(s.id)}">Xoá</button></div></div>`).join('')}</div>` : '<p class="note">Chưa lưu bộ nào. Ở màn Hôm nay, bấm hình dấu trang để lưu.</p>'}
       ${readRejected().size ? `<div class="row"><button data-act="unreject">Hiện lại ${readRejected().size} bộ đã bỏ</button></div>` : ''}
+      ${readDislikes().length ? `<details><summary>Điều bạn đã chê · ${readDislikes().length}</summary>${readDislikes().map(t => `<div class="line"><span style="flex:1"><b>${Taste.REASONS[t.reason]}</b><br><small class="note">${esc(t.text)}</small></span><button data-act="g-undo" data-id="${esc(t.id)}">Bỏ</button></div>`).join('')}</details>` : ''}
+      ${data.worn.length ? `<details open><summary>Ảnh mặc thật · ${data.worn.length}</summary><div class="grid three">${[...data.worn].sort((a, b) => b.date.localeCompare(a.date)).map(w => `<button type="button" class="shotbtn" data-act="shot-open" data-id="${esc(w.id)}" aria-label="Ảnh ngày ${viDate(w.date)}"><img src="${safeImg(w.photo)}" alt=""></button>`).join('')}</div></details>` : ''}
       <details><summary>Đã mặc gần đây</summary>${log.map(e => `<div class="line"><span style="flex:1"><b>${viDate(e.date)}</b><br>${names(e.itemIds)}</span>
         <button class="danger" data-act="del-log" data-id="${esc(e.id)}">Bỏ</button></div>`).join('') || '<p class="note">Chưa có.</p>'}</details>
       <details open><summary>Sao lưu</summary><p class="note">Đồ và ảnh chỉ nằm trên máy này. Thỉnh thoảng lưu một file vào iCloud để không bị mất.</p>
@@ -338,17 +377,29 @@
       <input type="file" id="merge" accept="application/json,.json" hidden></details>`;
   }
 
+  function gripeSheet() {
+    const g = state.gripe, its = state.outfit.ids.map(byId).filter(Boolean), reasons = { ...Taste.REASONS, occ: 'Không hợp ' + SHORT_OCC[state.ctx.occasion].toLowerCase() };
+    openSheet('Chê chỗ nào?', `${chips(reasons, g.reason, 'g-reason')}
+      ${g.reason === 'other' ? '<p class="note">Chỉ bỏ đúng bộ này.</p>' : `<h2>Tại món nào? Chọn tối đa 2, không rõ thì bỏ qua</h2><div class="grid three">${its.filter(i => i.cat !== 'socks').map(i => tile(i, 'g-item', '').replace('<button', `<button aria-pressed="${g.bad.includes(i.id)}"`)).join('')}</div>
+      <p class="note">${g.bad.length ? 'App sẽ né hẳn các bộ tương tự.' : 'App sẽ cho các bộ tương tự ra ít lại.'}</p>`}
+      <div class="wantgo"><button class="primary" data-act="g-save">Bỏ bộ này</button></div>`);
+  }
+
   // ---------- Gợi ý ----------
   const savedNote = s => s.note || L.lookOf(s.itemIds)?.note || '';
   function suggest() {
     // Ưu tiên bộ phối sẵn và bộ bạn đã lưu; không có bộ hợp mới để app tự ghép.
-    const all = allLooks(), rejected = readRejected(), log = dailyLog();
-    const must = wanted(), fresh = must.length ? null : L.tryNew(all, data.items, log, state.ctx, today(), { rejected, seen: state.seen });
+    const occ = state.ctx.occasion, bad = readDislikes(), rejected = readRejected(), log = dailyLog();
+    const fine = ids => !rejected.has(comboKey(ids)) && Taste.score(bad, ids.map(byId).filter(Boolean), occ) < 1;
+    const must = wanted(), all = tasteLooks(occ);
+    let fresh = must.length ? null : L.tryNew(all, data.items, log, state.ctx, today(), { rejected, seen: state.seen });
+    if (fresh && !fine(fresh.ids)) fresh = null;
     const found = fresh ? null : L.pickLook(all, data.items, log, state.ctx, today(), { seen: state.seenLooks, rejected, must, once: must.length > 0 });
     if (fresh) state.outfit = { ids: fresh.ids, missing: [], newId: fresh.newId };
     else if (found) state.outfit = { ids: found.ids, missing: [], look: found.id, note: found.note };
     else {
-      const r = R.suggest(data.items, log, state.ctx, today(), { seen: state.seen, must });
+      // Tự ghép thì thử vài lần cho ra bộ không dính điều đã chê.
+      let r; for (let n = 0; n < 12; n++) { r = R.suggest(data.items, log, state.ctx, today(), { seen: state.seen, must }); if (fine(r.items.map(i => i.id))) break; }
       state.outfit = { ids: r.items.map(i => i.id), missing: r.missing };
     }
     mix(false);
@@ -459,13 +510,14 @@
   }
   // Kết quả chấm: kết luận, 3 tiêu chí, món giống đã có, vài bộ mẫu.
   function drawJudge() {
-    const d = draft, r = Buy.judge(cleanItem(d), data.items, data.log, allLooks().filter(l => !readRejected().has(l.id)));
+    const d = draft, r = Buy.judge(cleanItem(d), data.items, data.log, tasteLooks(null, true).filter(l => !readRejected().has(l.id)));
     const pic = i => safeImg(i.photo) ? `<img${raw(i.photo)} src="${safeImg(i.photo)}" alt="${esc(i.name || '')}">` : dot(R.COLORS[i.color]?.[1]);
     const word = ['Khoan mua', 'Cân nhắc thêm', 'Nên mua'][r.level];
     const main = ['top', 'bottom', 'coat'].includes(d.cat);
     const lead = r.level === 2 ? 'Hợp tủ đồ của bạn. Mặc thử thấy vừa và thoải mái thì mua.'
       : r.twins.length ? `Trong tủ đã có ${r.twins.length} món gần giống. Chỉ mua khi món cũ đã hư hoặc không còn mặc.`
       : !r.mix.score ? 'Mua về dễ nằm trong tủ vì khó phối với đồ đang có.'
+      : r.style.flat ? 'Bạn không mang giày bệt, mua về sẽ để đó.'
       : r.style.stray ? 'Màu này lạ so với đồ bạn đang mặc, dễ mua về rồi bỏ quên.'
       : r.level ? 'Mặc được, nhưng chưa hợp hẳn. Về nhà nghĩ thêm một hôm rồi tính.' : 'Ít hợp với tủ đồ của bạn.';
     const row = (score, title, text) => `<div class="score s${score}"><i aria-hidden="true">${['✕', '~', '✓'][score]}</i><span><b>${title}</b><small>${text}</small></span></div>`;
@@ -476,11 +528,11 @@
       ${row(r.use.score, 'Mặc được nhiều dịp', r.use.occ.length ? r.use.occ.map(o => R.OCCASIONS[o]).join(', ') : 'Hầu như không có dịp mặc')}
       ${r.twins.length ? `<h2>Gần giống món bạn đã có</h2><div class="grid three">${r.twins.slice(0, 6).map(i => `<div class="tile"><span class="ph">${pic(i)}</span><span>${esc(i.name || R.CATS[i.cat])}</span></div>`).join('')}</div>` : ''}
       ${r.picks.length ? `<h2>Mua về thì mặc như vầy</h2><div class="looks">${r.picks.map(m => `<div><div class="cover">${[...m.items].sort((a, b) => (b.id === d.id) - (a.id === d.id)).filter(i => i.cat !== 'socks').slice(0, 4).map(pic).join('')}</div><div class="cap"><span>${m.occ.map(o => SHORT_OCC[o]).join(', ')}</span></div></div>`).join('')}</div>` : ''}
-      <div class="row"><button data-act="buy-edit">Sửa lại</button><button data-act="close">Thôi, không mua</button></div>
-      <div class="row"><button data-act="f-save">Mua rồi, thêm vào tủ</button></div>`);
+      <div class="row"><button data-act="buy-edit">Sửa lại</button><button data-act="wish-drop">Thôi, không mua</button></div>
+      <div class="row"><button data-act="wish-add">${d.wishId ? 'Để thêm' : 'Để đó'} ${WAIT} ngày</button><button data-act="f-save">Mua rồi, thêm vào tủ</button></div>`);
   }
   function cleanItem(d) {
-    const { isNew, more, buy, ...item } = d;
+    const { isNew, more, buy, wishId, ...item } = d;
     item.onePiece = item.cat === 'bottom' && !!item.onePiece;
     item.needsSocks = item.cat === 'shoes' && !!item.needsSocks;
     return item;
@@ -536,7 +588,7 @@
 
   // ---------- Sao lưu ----------
   async function exportData() {
-    const blob = new Blob([JSON.stringify({ app: 'tu-do', version: 1, ...data, rejected: [...readRejected()], trip: state.trip || undefined, tripPast: readPast() })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'tu-do', version: 1, ...data, rejected: [...readRejected()], dislikes: readDislikes(), trip: state.trip || undefined, tripPast: readPast() })], { type: 'application/json' });
     const name = `tu-do-${today()}.json`;
     const file = new File([blob], name, { type: 'application/json' });
     if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) {
@@ -549,11 +601,13 @@
   function backedUp() { localStorage.setItem('lastBackup', today()); render(); toast('Đã sao lưu'); }
   function parseBackup(text) {
     const j = JSON.parse(text);
+    if (j) for (const s of ['wish', 'worn']) j[s] ??= []; // file cũ chưa có hai mục này
     const ok = j && j.app === 'tu-do' && DB.STORES.every(s => Array.isArray(j[s]) && j[s].every(v => v && typeof v.id === 'string'))
       && j.items.every(i => R.CATS[i.cat] && R.COLORS[i.color])
       && j.cosmetics.every(c => R.COSMETICS[c.type] && R.INTENSITY[c.intensity] && Array.isArray(c.shades))
       && j.log.every(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && Array.isArray(e.itemIds))
-      && j.saved.every(s => Array.isArray(s.itemIds))
+      && j.saved.every(s => Array.isArray(s.itemIds)) && j.wish.every(okWish) && (j.dislikes === undefined || Taste.ok(j.dislikes))
+      && j.worn.every(w => Array.isArray(w.itemIds) && safeImg(w.photo) && /^\d{4}-\d{2}-\d{2}$/.test(w.date))
       && (j.rejected === undefined || (Array.isArray(j.rejected) && j.rejected.every(x => typeof x === 'string')));
     if (!ok) throw new Error('File không đúng định dạng');
     return j;
@@ -589,10 +643,37 @@
         case 'build':
           setWant([id || draft.id]); if (sheet.open) sheet.close();
           state.tab = 'today'; suggest(); render(); $('.board')?.scrollIntoView(); break;
-        case 'reject': {
-          const gone = readRejected().add(state.outfit.look); localStorage.setItem('rejected', JSON.stringify([...gone]));
-          suggest(); render(); toast('Đã bỏ bộ đó'); break;
+        case 'reject': state.gripe = { reason: 'other', bad: [] }; gripeSheet(); break;
+        case 'g-reason': state.gripe.reason = v; gripeSheet(); break;
+        case 'g-item': state.gripe.bad = state.gripe.bad.includes(id) ? state.gripe.bad.filter(x => x !== id) : [...state.gripe.bad, id].slice(-2); gripeSheet(); break;
+        case 'g-save': {
+          const o = state.outfit, g = state.gripe, gone = readRejected().add(o.look || comboKey(o.ids));
+          localStorage.setItem('rejected', JSON.stringify([...gone]));
+          const now = Taste.traits(g.reason, o.ids.map(byId).filter(Boolean), g.bad, state.ctx.occasion).map(t => ({ ...t, id: uid() }));
+          if (now.length) localStorage.setItem('dislikes', JSON.stringify(readDislikes().concat(now)));
+          sheet.close(); suggest(); render(); toast(now.length ? (now[0].weight > 1 ? 'Đã nhớ, né luôn bộ tương tự' : 'Đã nhớ, bộ tương tự sẽ ra ít lại') : 'Đã bỏ bộ đó'); break;
         }
+        case 'g-undo': localStorage.setItem('dislikes', JSON.stringify(readDislikes().filter(t => t.id !== id))); render(); toast('Đã bỏ điều này'); break;
+        case 'wish': wishSheet(); break;
+        case 'wish-open': { const w = data.wish.find(x => x.id === id); draft = { ...w.item, occasions: [...w.item.occasions], isNew: true, buy: true, more: true, wishId: w.id }; drawJudge(); break; }
+        case 'wish-add': {
+          const w = { id: draft.wishId || uid(), item: cleanItem(draft), date: today(), due: dayOff(WAIT) };
+          await DB.put('wish', w); data.wish = data.wish.filter(x => x.id !== w.id).concat(w);
+          sheet.close(); render(); toast(`Đã để đó, ${WAIT} ngày nữa tui hỏi lại`); break;
+        }
+        case 'wish-drop':
+          if (draft.wishId) { await DB.del('wish', draft.wishId); data.wish = data.wish.filter(w => w.id !== draft.wishId); }
+          sheet.close(); render(); toast('Giỏi, đỡ tốn một món'); break;
+        case 'shot-add': $('#wphoto').click(); break;
+        case 'shot-open': shotSheet(data.worn.find(w => w.id === id)); break;
+        case 'shot-use': {
+          const w = data.worn.find(x => x.id === id);
+          setWant([]); state.outfit = { ids: w.itemIds.filter(byId), missing: [], look: L.lookOf(w.itemIds)?.id, note: L.lookOf(w.itemIds)?.note };
+          mix(false); state.tab = 'today'; sheet.close(); render(); window.scrollTo(0, 0); break;
+        }
+        case 'shot-del':
+          if (!confirmTap(btn, 'Bấm lần nữa để xoá')) return;
+          await DB.del('worn', id); data.worn = data.worn.filter(w => w.id !== id); sheet.close(); render(); break;
         case 'unreject': localStorage.removeItem('rejected'); render(); toast('Đã hiện lại'); break;
         case 'remix': mix(true); render(); break;
         case 'wear': await wear(); break;
@@ -635,6 +716,7 @@
           const item = cleanItem(draft);
           await DB.put('items', item);
           data.items = data.items.filter(i => i.id !== item.id).concat(item);
+          if (draft.wishId) { await DB.del('wish', draft.wishId); data.wish = data.wish.filter(w => w.id !== draft.wishId); }
           sheet.close(); render(); toast('Đã lưu'); break;
         }
         case 'f-worn': {
@@ -660,7 +742,7 @@
           if (state.trip && !confirmTap(btn, 'Bấm lần nữa để thay')) return;
           const shape = { start: f.start, place: f.place, types: T.dayTypes(f.days, f.beach) };
           const past = (state.trip ? [carried(state.trip)] : []).concat(readPast().filter(x => x.start !== state.trip?.start).map(x => x.ids));
-          const days = T.plan(allLooks(), data.items, data.log, shape, { rejected: readRejected(), past, must: f.want.map(byId).filter(Boolean) });
+          const days = T.plan(tasteLooks('travel'), data.items, data.log, shape, { rejected: readRejected(), past, must: f.want.map(byId).filter(Boolean) });
           if (!days.some(d => d.ids.length)) return toast('Tủ chưa đủ đồ để soạn');
           saveTrip({ start: f.start, place: f.place, days, checked: [], want: f.want.slice() }); state.tripOpen = false; state.formFor = f.start + days.length;
           if (sheet.open) sheet.close(); state.tripSeen.clear(); state.tripAuto.clear(); render(); window.scrollTo(0, 0); break;
@@ -715,6 +797,7 @@
           await DB.replaceAll(pendingRestore); DB.STORES.forEach(s => data[s] = pendingRestore[s]);
           saveTrip(okTrip(pendingRestore.trip) ? pendingRestore.trip : null);
           if (okPast(pendingRestore.tripPast)) localStorage.setItem('tripPast', JSON.stringify(pendingRestore.tripPast));
+          if (pendingRestore.dislikes) localStorage.setItem('dislikes', JSON.stringify(pendingRestore.dislikes));
           if (pendingRestore.rejected) localStorage.setItem('rejected', JSON.stringify(pendingRestore.rejected));
           state.outfit = null; sheet.close(); render(); toast('Đã khôi phục'); break;
       }
@@ -755,6 +838,11 @@
           toast('Đã thêm màu ' + cdraft.shades.length);
         });
         drawCosForm();
+      } else if (t.id === 'wphoto') {
+        const ids = state.outfit.ids.filter(byId); if (!mainKey(ids)) return toast('Bộ này chưa có quần áo');
+        const w = { id: uid(), date: today(), itemIds: ids, photo: toCanvas(await loadImage(file), 1000).toDataURL('image/jpeg', 0.8) };
+        await DB.put('worn', w); data.worn.push(w); render(); toast('Đã gắn ảnh vào bộ này');
+        return;
       } else if (t.id === 'merge') {
         const incoming = parseBackup(await file.text());
         const merged = {}, added = {};
