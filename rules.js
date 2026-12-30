@@ -83,6 +83,19 @@
   // Chân váy hồng không đi với sơ mi, kể cả sơ mi khoác ngoài.
   const skirtShirt = items => items.some(i => i.cat === 'bottom' && !i.onePiece && i.color === 'pink' && named(i, /váy/i)) && items.some(i => i.cat === 'top' && named(i, /sơ mi/i));
 
+  // Đồ ngắn thì cần áo gọn và vớ thấp; short sáng màu hay quần ống ôm cần áo khoác dài để mở; váy bèo cần áo sáng.
+  const isShortBottom = i => i.cat === 'bottom' && (isShorts(i) || named(i, /ngắn|hoa nhí/i));
+  const highSocks = i => i.cat === 'socks' && named(i, /cổ cao/i);
+  function shapeScore(items) {
+    const b = items.find(i => i.cat === 'bottom'), t = items.find(i => i.cat === 'top'), coat = items.find(i => i.cat === 'coat');
+    if (!b) return 0;
+    let s = 0;
+    if (t && isShortBottom(b) && named(t, /hoodie/i)) s -= 3;
+    if (named(b, /short kaki|quần tây xanh rêu/i) && !(coat && isBlazer(coat))) s -= 3;
+    if (t && named(b, /hoa nhí/i) && isDark(t)) s -= 3;
+    return s;
+  }
+
   const hatBlocked = (i, occasion) => occasion === 'work' && i.cat === 'acc' && accKind(i) === 'hat';
 
   // Gợi ý cách mặc cho bộ đang chọn.
@@ -93,13 +106,13 @@
     const notes = [];
     if (bottom?.onePiece) notes.push(belt ? 'Thắt lưng ngang eo nhỏ nhất để đầm có dáng.' : 'Để đầm suông tự nhiên, nhấn bằng túi và giày.');
     else if (top && bottom) {
-      if (named(top, /hoodie/i)) notes.push('Để hoodie buông, kéo tay áo lên một chút cho đỡ nặng.');
-      else if (named(top, /sơ mi/i)) notes.push(drapeOf(top) === 'flowy' ? 'Sơ vin hờ rồi kéo nhẹ cho vải chùng tự nhiên, mở 2 nút trên.' : 'Sơ vin gọn cả vạt, xắn tay tới khuỷu, mở 1 nút trên.');
+      if (named(top, /hoodie/i)) notes.push('Kéo gấu hoodie lên ngang eo, đẩy tay áo lên cho đỡ nặng.');
+      else if (named(top, /sơ mi/i)) notes.push(`Sơ vin gọn cả vạt, xắn tay tới khuỷu, mở ${drapeOf(top) === 'flowy' ? 2 : 1} nút trên.`);
       else if (fitOf(top) === 'fitted') notes.push('Bỏ áo vào trong cạp để khoe eo.');
       else if (fitOf(bottom) === 'loose') notes.push('Sơ vin gọn để phần dưới rộng không nuốt dáng.');
       else notes.push('Sơ vin một góc trước, phần sau để buông.');
     }
-    if (over) notes.push(named(over, /sơ mi/i) ? 'Sơ mi mở hết nút, khoác ngoài áo trong, xắn tay.' : 'Mặc hai lớp áo: để lớp trong lộ ra ở cổ hoặc gấu.');
+    if (over) notes.push('Mặc hai lớp áo: để lớp trong lộ ra ở cổ hoặc gấu.');
     if (belt && !bottom?.onePiece) notes.push('Đeo thắt lưng lộ ra để chia eo, chân trông dài hơn.');
     if (coat) notes.push(named(coat, /blazer/i) ? (targetLevel(ctx) >= 3 ? 'Blazer khoác hờ trên vai cho sang.' : 'Đẩy tay blazer lên, để mở không cài.')
       : named(coat, /cardigan/i) ? 'Cài một nút giữa hoặc buộc hờ cardigan lên vai.' : 'Để khoác mở hoặc kéo khoá nửa, lộ lớp áo trong.');
@@ -227,7 +240,7 @@
         if (!items.length) continue;
         const [b, t] = base;
         const bulky = t && fitOf(b) === 'loose' && fitOf(t) === 'loose' ? 4 : 0;
-        combos.push({ items, score: outfitScore(items, ctx) + fresh(items) - bulky - (harmonious(items) ? 0 : 20) - (skirtShirt(items) ? 40 : 0) - (ctx.dresscode !== 'black' && allDark(base) ? 20 : 0) + rand() * 0.5 });
+        combos.push({ items, score: outfitScore(items, ctx) + shapeScore(items) + fresh(items) - bulky - (harmonious(items) ? 0 : 20) - (skirtShirt(items) ? 40 : 0) - (ctx.dresscode !== 'black' && allDark(base) ? 20 : 0) + rand() * 0.5 });
       }
     }
     if (!combos.length) return { items: [], key: '', missing };
@@ -250,7 +263,7 @@
       let pool = free.filter(i => harmonious(items.concat(i)));
       if (!pool.length && required) pool = free;
       if (cat === 'coat' && ctx.dresscode !== 'black') { const light = pool.filter(i => !allDark(items.concat(i))); if (light.length) pool = light; }
-      const list = pool.map(i => ({ i, s: outfitScore(items.concat(i), ctx) + fresh([i]) + rand() * 1.5 }));
+      const list = pool.map(i => ({ i, s: outfitScore(items.concat(i), ctx) + shapeScore(items.concat(i)) + fresh([i]) + rand() * 1.5 }));
       list.sort((a, b) => b.s - a.s);
       return list.length ? list[0].i : null;
     };
@@ -261,19 +274,14 @@
     const coatOk = i => i.cat !== 'coat' || blazerOk || !isBlazer(i);
     const add = cat => {
       if (has(cat)) return;
-      const i = best(cat, true, coatOk);
+      const low = cat === 'socks' && items.some(isShortBottom);
+      const i = best(cat, true, x => coatOk(x) && !(low && highSocks(x))) || (low ? best(cat, true) : null);
       if (i) items.push(i);
       else if (!(cat === 'coat' && of('coat').some(isBlazer) && !blazerOk)) missing.push(cat);
     };
     const layering = ctx.style === 'layer';
-    const top = items.find(i => i.cat === 'top');
-    let over = null;
-    if (layering && ctx.place !== 'hot' && top && !named(top, /sơ mi|hoodie/i)) {
-      over = best('top', false, i => named(i, /sơ mi/i) && !skirtShirt(items.concat(i)));
-      if (over) items.push(over);
-    }
     if (needsCoat(ctx) || items.some(isStraps)) add('coat');
-    else if (layering && !over && ctx.place !== 'hot' && !has('coat')) { const c = best('coat', false, coatOk); if (c) items.push(c); }
+    else if (layering && ctx.place !== 'hot' && !has('coat')) { const c = best('coat', false, coatOk); if (c) items.push(c); }
     if (ctx.occasion !== 'beach' && items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
     if (ctx.occasion !== 'home' && !has('bag')) { const bag = best('bag'); if (bag) items.push(bag); }
     const beltOk = i => !hatBlocked(i, ctx.occasion) && (accKind(i) !== 'belt' || !items.some(b => b.cat === 'bottom' && named(b, /túi hộp/i)));

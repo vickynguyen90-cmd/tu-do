@@ -20,7 +20,7 @@
   function candidates(looks, items, trip, rejected) {
     const by = new Map(items.map(i => [i.id, i])), out = { travel: [], beach: [] };
     for (const l of looks) {
-      if (rejected.has(l.id)) continue;
+      if (rejected.has(l.id) || (trip.place === 'hot' && l.keepCoat)) continue;
       let its = l.ids.map(id => by.get(id));
       if (its.some((i, k) => !i && k < 2)) continue;
       its = its.filter(Boolean);
