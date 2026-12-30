@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const R = typeof require === 'function' ? require('./rules.js') : root.Rules;
-  const MAX_DAYS = 14, MAX_SHOES = 1, MAX_BAGS = 1, MAX_ACC = 2;
+  const MAX_DAYS = 14, MAX_SHOES = 1, MAX_BAGS = 1, MAX_ACC = 2; // mỗi chuyến 1 đôi giày, 1 túi
   const CLOTHES = ['top', 'bottom', 'coat'];
   const WARM = /hoodie|tay dài/i;
   const dateAdd = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -102,14 +102,23 @@
     bags: items.filter(i => i.cat === 'bag' && R.fitsOccasion(i, 'travel')),
   });
 
+  // Giày, túi của mấy chuyến gần đây thì né, chuyến càng gần càng né mạnh. past: [[id, ...], ...], mới nhất đứng đầu.
+  const AGAIN = { shoes: [2.5, 1.2, 0.5], bag: [4, 2.5, 1.5, 0.7] };
+  const again = (i, past) => i ? past.reduce((a, ids, k) => a + (ids.includes(i.id) ? AGAIN[i.cat][k] || 0 : 0), 0) : 0;
+
   // trip: { start, place, types: ['travel' | 'beach', ...] }. Trả về [{ type, ids, note, look, auto }], ids rỗng là không còn đồ hợp.
   function plan(looks, items, log, trip, opts = {}) {
     const rand = opts.random || Math.random, worn = R.lastWornMap(log), cand = candidates(looks, items, trip, opts.rejected || new Set()), p = pools(items);
     const order = trip.types.map((_, n) => n);
+    // Mỗi cặp giày, túi được xếp thử vài lần, giữ lần tốt nhất rồi mới so các cặp với nhau.
+    const pairs = [];
+    for (const s of p.shoes.length ? p.shoes : [null]) for (const b of p.bags.length ? p.bags : [null]) pairs.push([s, b]);
     let best = null;
-    for (let t = 0; t < 400; t++) {
-      const env = { trip, worn, use: new Map(), acc: new Set(), shoes: sampleN(p.shoes, MAX_SHOES, rand), bags: sampleN(p.bags, MAX_BAGS, rand) };
-      let total = env.shoes.reduce((a, s) => a + comfy(s, log), 0);
+    for (const [shoe, bag] of pairs) {
+     let mine = null;
+     for (let t = 0; t < 12; t++) {
+      const env = { trip, worn, use: new Map(), acc: new Set(), shoes: shoe ? [shoe] : [], bags: bag ? [bag] : [] };
+      let total = shoe ? comfy(shoe, log) : 0;
       const days = [];
       // Ngày đi biển ít bộ hợp hơn nên xếp trước.
       for (const n of order.slice().sort((a, b) => (trip.types[b] === 'beach') - (trip.types[a] === 'beach') || a - b)) {
@@ -118,7 +127,11 @@
         if (!top) { total -= 8; continue; }
         days[n] = top; total += top.score; mark(env, n, top.items);
       }
-      if (!best || total > best.total) best = { total, days, env };
+      if (!mine || total > mine.total) mine = { total, days, env };
+     }
+     const off = mine.days.filter(d => d && (R.colorCount(d.items) > 3 || mixed(d.items))).length;
+     mine.rank = (mine.total - 2 * off) / trip.types.length - again(shoe, opts.past || []) - again(bag, opts.past || []) + rand() * 0.8;
+     if (!best || mine.rank > best.rank) best = mine;
     }
     const { days, env } = best;
     return trip.types.map((type, n) => {

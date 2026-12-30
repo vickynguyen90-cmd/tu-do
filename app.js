@@ -88,7 +88,14 @@
   const okTrip = t => !!t && /^\d{4}-\d{2}-\d{2}$/.test(t.start) && !!TRIP_PLACES[t.place] && Array.isArray(t.days) && t.days.length > 0 && t.days.length <= T.MAX_DAYS
     && t.days.every(d => d && ['travel', 'beach'].includes(d.type) && Array.isArray(d.ids)) && Array.isArray(t.checked);
   const readTrip = () => { try { const t = JSON.parse(localStorage.getItem('trip')); return okTrip(t) ? t : null; } catch { return null; } };
-  const saveTrip = t => { state.trip = t; if (t) localStorage.setItem('trip', JSON.stringify(t)); else localStorage.removeItem('trip'); };
+  // Giày, túi của các chuyến đã đi, để chuyến sau đổi cái khác.
+  const okPast = p => Array.isArray(p) && p.every(x => x && typeof x.start === 'string' && Array.isArray(x.ids));
+  const readPast = () => { try { const p = JSON.parse(localStorage.getItem('tripPast')); return okPast(p) ? p : []; } catch { return []; } };
+  const carried = t => [...new Set(t.days.flatMap(d => d.ids))].filter(id => ['shoes', 'bag'].includes(byId(id)?.cat));
+  const saveTrip = t => {
+    const old = state.trip;
+    if (old && old.start <= today() && (!t || t.start !== old.start)) localStorage.setItem('tripPast', JSON.stringify([{ start: old.start, ids: carried(old) }, ...readPast().filter(x => x.start !== old.start)].slice(0, 6)));
+    state.trip = t; if (t) localStorage.setItem('trip', JSON.stringify(t)); else localStorage.removeItem('trip'); };
   const tripEnd = t => T.dateAdd(t.start, t.days.length - 1);
   const tripShape = t => ({ start: t.start, place: t.place, types: t.days.map(d => d.type) });
   const wornId = n => `trip-${state.trip.start}-${n}`;
@@ -123,7 +130,7 @@
       <h2>Thời tiết</h2>${chips(TRIP_PLACES, f.place, 't-place')}
       <div class="row"><button class="primary" data-act="t-plan">${t ? 'Soạn lại từ đầu' : 'Soạn đồ cho tui'}</button></div>`;
     let h = `<button class="back" data-act="t-back">‹ Hôm nay</button>` + header(t ? `${shortDate(t.start)} tới ${shortDate(tripEnd(t))}, ${t.days.length} ngày` : 'Đi chơi dài ngày', 'Soạn vali');
-    if (!t) return h + form + '<p class="note">Ưu tiên đồ chưa mặc hoặc ít mặc. Quần, váy, áo khoác có thể mặc lại một lần, cả chuyến chỉ mang 1 đôi giày và 1 túi.</p>';
+    if (!t) return h + form + '<p class="note">Ưu tiên đồ chưa mặc hoặc ít mặc. Quần, váy, áo khoác có thể mặc lại một lần, cả chuyến chỉ mang 1 đôi giày và 1 túi, chuyến sau đổi cái khác.</p>';
     const now = today();
     h += `<h2>Lịch mặc</h2><div class="days">${t.days.map((d, n) => {
       const its = d.ids.map(byId).filter(Boolean), date = T.dateAdd(t.start, n);
@@ -441,7 +448,7 @@
 
   // ---------- Sao lưu ----------
   async function exportData() {
-    const blob = new Blob([JSON.stringify({ app: 'tu-do', version: 1, ...data, rejected: [...readRejected()], trip: state.trip || undefined })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'tu-do', version: 1, ...data, rejected: [...readRejected()], trip: state.trip || undefined, tripPast: readPast() })], { type: 'application/json' });
     const name = `tu-do-${today()}.json`;
     const file = new File([blob], name, { type: 'application/json' });
     if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) {
@@ -552,7 +559,8 @@
           if (T.dateAdd(f.start, f.days - 1) < today()) return toast('Chuyến này qua rồi, chọn lại ngày đi');
           if (state.trip && !confirmTap(btn, 'Bấm lần nữa để thay')) return;
           const shape = { start: f.start, place: f.place, types: T.dayTypes(f.days, f.beach) };
-          const days = T.plan(allLooks(), data.items, data.log, shape, { rejected: readRejected() });
+          const past = (state.trip ? [carried(state.trip)] : []).concat(readPast().filter(x => x.start !== state.trip?.start).map(x => x.ids));
+          const days = T.plan(allLooks(), data.items, data.log, shape, { rejected: readRejected(), past });
           if (!days.some(d => d.ids.length)) return toast('Tủ chưa đủ đồ để soạn');
           saveTrip({ start: f.start, place: f.place, days, checked: [] }); state.tripSeen.clear(); state.tripAuto.clear(); render(); window.scrollTo(0, 0); break;
         }
@@ -605,6 +613,7 @@
         case 'do-restore':
           await DB.replaceAll(pendingRestore); DB.STORES.forEach(s => data[s] = pendingRestore[s]);
           saveTrip(okTrip(pendingRestore.trip) ? pendingRestore.trip : null);
+          if (okPast(pendingRestore.tripPast)) localStorage.setItem('tripPast', JSON.stringify(pendingRestore.tripPast));
           if (pendingRestore.rejected) localStorage.setItem('rejected', JSON.stringify(pendingRestore.rejected));
           state.outfit = null; sheet.close(); render(); toast('Đã khôi phục'); break;
       }
