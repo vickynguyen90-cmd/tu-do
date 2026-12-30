@@ -59,6 +59,7 @@
   const NOT_BEACH = /^jean|hoodie|tay dài|khoác|blazer|túi hộp|tote|chạy bộ|cao gót|hở gót/i;
   function fitsOccasion(i, occasion) {
     const occ = i.occasions || [];
+    if (/cardigan len/i.test(i.name || '')) return occasion === 'beach';
     if (!occ.length || occ.includes(occasion)) return true;
     return occasion === 'beach' && (/cardigan len|cói/i.test(i.name || '') || (occ.includes('travel') && !NOT_BEACH.test(i.name || '')));
   }
@@ -182,7 +183,7 @@
     const lastWorn = lastWornMap(log);
     const must = opts.must || null; // món người dùng muốn phối quanh, giữ kể cả khi đang nghỉ
     // Cardigan len kem chỉ mặc đi biển. Đi biển thì chỉ lấy đồ hợp biển.
-    const ready = allItems.filter(i => i === must || (restLeft(i, lastWorn, today) === 0 && (ctx.occasion === 'beach' ? beachOk(i) : !/cardigan len/i.test(i.name || ''))));
+    const ready = allItems.filter(i => i === must || (!(ctx.place === 'hot' && i.cat === 'top' && /hoodie|tay dài/i.test(i.name || '')) && restLeft(i, lastWorn, today) === 0 && (ctx.occasion === 'beach' ? beachOk(i) : !/cardigan len/i.test(i.name || ''))));
     // Món càng lâu chưa mặc càng được cộng điểm, tối đa 3.
     const fresh = items => 3 * items.reduce((a, i) => { const d = idleDays(i, lastWorn, today); return a + (d === null ? 1 : Math.min(d, FORGOTTEN_DAYS) / FORGOTTEN_DAYS); }, 0) / Math.max(1, items.length);
     const strict = ['black', 'white', 'pastel'].includes(ctx.dresscode);

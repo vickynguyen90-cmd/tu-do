@@ -91,3 +91,7 @@ details{margin-top:16px}summary{font-weight:500;padding:8px 0;cursor:pointer}
 @keyframes pop{from{transform:scale(.7);opacity:0}}
 @keyframes bye{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#splash i{animation:none}}
+
+.remind{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--acc-bg);font-size:14px}
+.remind span{flex:1}.remind button{font-size:13px;padding:7px 11px;border-radius:999px;white-space:nowrap}
+.quiet{display:block;width:100%;border:0;background:none;color:var(--soft);font-size:14px;min-height:40px;margin:-4px 0 6px}

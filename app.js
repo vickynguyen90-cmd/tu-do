@@ -60,8 +60,28 @@
   const SHORT_OCC = { work: 'Đi làm', cafe: 'Cà phê', party: 'Tiệc', date: 'Hẹn hò', travel: 'Du lịch', beach: 'Đi biển', home: 'Ở nhà' };
   const dateLine = () => new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
 
+  // Ngày lệch so với hôm nay, theo giờ trên máy.
+  const dayOff = n => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
+  const needBackup = () => data.items.length > 0 && (localStorage.getItem('lastBackup') || '') < dayOff(-14) && (localStorage.getItem('backupLater') || '') <= today();
+
+  // Nhớ bộ đang xem để tắt app mở lại trong ngày vẫn còn.
+  function keepOutfit() {
+    if (state.outfit) localStorage.setItem('outfit', JSON.stringify({ date: today(), outfit: state.outfit, must: state.must }));
+    else localStorage.removeItem('outfit');
+  }
+  function recallOutfit() {
+    try {
+      const k = JSON.parse(localStorage.getItem('outfit'));
+      if (!k || k.date !== today() || !Array.isArray(k.outfit.ids) || !Array.isArray(k.outfit.missing)) return;
+      const ids = k.outfit.ids.filter(byId);
+      if (!ids.length) return;
+      state.outfit = { ...k.outfit, ids, missing: k.outfit.missing.filter(c => R.CATS[c]) }; state.must = byId(k.must) ? k.must : null; mix(false);
+    } catch { /* dữ liệu nhớ bị hỏng thì bỏ qua */ }
+  }
+
   // ---------- Màn hình ----------
   function render() {
+    keepOutfit();
     document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', false));
     $(`#tabs [data-tab="${state.tab}"]`).setAttribute('aria-current', 'page');
     view.innerHTML = ({ today: viewToday, closet: viewCloset, makeup: viewMakeup, saved: viewSaved })[state.tab]();
@@ -74,13 +94,14 @@
         <button data-act="toggle-filter" aria-expanded="${state.showFilter}">${icon('filter')}Lọc${extra ? ' · ' + extra : ''}</button></div>
       ${state.showFilter ? `<h2>Dresscode</h2>${chips(R.DRESSCODES, state.ctx.dresscode, 'dresscode')}<h2>Kiểu phối</h2>${chips(R.STYLES, state.ctx.style, 'style')}` : ''}
       ${state.outfit ? '' : '<div class="row"><button class="primary" data-act="suggest">Gợi ý cho tui</button></div>'}`;
+    if (needBackup()) h += `<div class="remind"><span>${localStorage.getItem('lastBackup') ? 'Hơn 2 tuần chưa sao lưu tủ đồ.' : 'Nhớ sao lưu tủ đồ, đồ chỉ nằm trên máy này.'}</span><button data-act="export">Sao lưu</button><button data-act="backup-later">Để sau</button></div>`;
     if (!data.items.length) return h + `<p class="note">Tủ còn trống. Qua mục Tủ đồ để thêm vài món: ít nhất một áo, một quần hoặc váy và một đôi giày.</p>`;
     const o = state.outfit;
     if (!o) return h;
     const items = o.ids.map(byId).filter(Boolean);
     const onePiece = items.some(i => i.onePiece);
     const slots = Object.keys(R.CATS).filter(c => !(c === 'top' && onePiece && !items.some(i => i.cat === 'top')));
-    h += `<h2 class="tag">${o.look ? 'Bộ phối sẵn' : o.newId ? 'Phối thử món mới' : 'Bộ app tự ghép'} (chạm vào món để đổi)</h2>`;
+    h += `<h2 class="tag">${o.look?.startsWith('s') ? 'Bộ bạn đã lưu' : o.look ? 'Bộ phối sẵn' : o.newId ? 'Phối thử món mới' : 'Bộ app tự ghép'} (chạm vào món để đổi)</h2>`;
     if (o.newId && byId(o.newId)) h += `<p class="note">Quanh món: ${esc(byId(o.newId).name || R.CATS[byId(o.newId).cat])}. Ưng thì bấm Lưu bộ.</p>`;
     if (o.missing.length) h += `<p class="warn">Không còn món hợp lệ: ${o.missing.map(c => R.CATS[c].toLowerCase()).join(', ')}. Chạm ô trống để tự chọn, kể cả đồ đang nghỉ.</p>`;
     if (state.must && items.some(i => i.id === state.must)) h += `<p class="note">Đang phối quanh: ${esc(byId(state.must).name || R.CATS[byId(state.must).cat])}</p>`;
@@ -90,7 +111,8 @@
       ${o.look?.startsWith('p') ? `<button data-act="reject" aria-label="Bộ này xấu, đừng gợi ý nữa">${icon('down')}</button>` : ''}
       <button data-act="save" aria-label="Lưu bộ">${icon('saved')}</button>
       <button data-act="again" aria-label="Đổi bộ khác">${icon('refresh')}</button>
-      <button class="primary" data-act="wear">Mặc bộ này</button></div>`;
+      <button class="primary" data-act="wear">Mặc bộ này</button></div>
+      <button class="quiet" data-act="wear-yesterday">Hôm qua tui mặc bộ này</button>`;
     h += `<div class="chips swap">${slots.map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">${items.some(i => i.cat === cat) ? 'Đổi' : '+'} ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
     const notes = o.note ? [o.note] : R.styleNotes(items, state.ctx);
     if (notes.length) h += `<h2>Mặc sao cho đẹp</h2>${notes.map(n => `<div class="line">${esc(n)}</div>`).join('')}`;
@@ -165,9 +187,11 @@
   }
 
   // ---------- Gợi ý ----------
+  const savedNote = s => s.note || L.lookOf(s.itemIds)?.note || '';
   function suggest() {
     // Ưu tiên bộ phối sẵn và bộ bạn đã lưu; không có bộ hợp mới để app tự ghép.
-    const mine = data.saved.map(s => ({ id: 's' + s.id, occ: [s.ctx?.occasion], ids: s.itemIds, note: '' }));
+    const mine = data.saved.map(s => ({ id: 's' + s.id, occ: [s.ctx?.occasion], ids: s.itemIds, note: savedNote(s) }))
+      .filter(m => !L.lookOf(m.ids)?.occ.includes(m.occ[0])); // trùng bộ phối sẵn thì thôi, khỏi ra gấp đôi
     const all = L.LOOKS.concat(mine), rejected = readRejected();
     const fresh = state.must ? null : L.tryNew(all, data.items, data.log, state.ctx, today(), { rejected, seen: state.seen });
     const found = fresh ? null : L.pickLook(all, data.items, data.log, state.ctx, today(), { seen: state.seenLooks, rejected, must: byId(state.must) });
@@ -183,15 +207,15 @@
     state.makeup = R.suggestMakeup(data.cosmetics, state.outfit.ids.map(byId).filter(Boolean), state.ctx, { shuffle });
   }
 
-  async function wear() {
+  async function wear(date = today()) {
     const ids = state.outfit.ids.filter(byId);
     if (!ids.length) return toast('Chưa chọn món nào');
     // Mỗi ngày một dòng cho mỗi bộ; bấm lại trong ngày với bộ khác thì cộng thêm (thay đồ giữa ngày).
-    const same = data.log.find(e => e.date === today() && e.itemIds.slice().sort().join() === ids.slice().sort().join());
-    if (same) return toast('Bộ này đã ghi cho hôm nay rồi');
-    const entry = { id: uid(), date: today(), itemIds: ids };
+    const same = data.log.find(e => e.date === date && e.itemIds.slice().sort().join() === ids.slice().sort().join());
+    if (same) return toast('Bộ này đã ghi cho ngày đó rồi');
+    const entry = { id: uid(), date, itemIds: ids };
     await DB.put('log', entry); data.log.push(entry);
-    render(); toast('Đã ghi. Quần áo sẽ nghỉ 3 ngày.');
+    render(); toast(date === today() ? 'Đã ghi. Quần áo sẽ nghỉ 3 ngày.' : 'Đã ghi là mặc hôm qua.');
   }
 
   function openSheet(title, html) {
@@ -201,9 +225,13 @@
   }
 
   function pick(cat) {
-    const list = data.items.filter(i => i.cat === cat);
+    const list = data.items.filter(i => i.cat === cat), worn = R.lastWornMap(data.log), groups = { fit: [], other: [], rest: [] };
+    // Món đơn lẻ thì bỏ qua lời nhắc hai dây cần áo khoác.
+    const fits = i => R.fitsOccasion(i, state.ctx.occasion) && R.ruleWarnings([i], state.ctx).every(w => /hai dây/.test(w));
+    for (const i of list) groups[R.restLeft(i, worn, today()) ? 'rest' : fits(i) ? 'fit' : 'other'].push(i);
+    const part = (title, l) => l.length ? `<h2>${title} · ${l.length}</h2><div class="grid three">${l.map(i => tile(i, 'choose')).join('')}</div>` : '';
     openSheet('Chọn ' + R.CATS[cat].toLowerCase(), `${list.length ? '' : '<p class="note">Tủ chưa có loại này.</p>'}
-      <div class="grid">${list.map(i => tile(i, 'choose')).join('')}</div>
+      ${part('Hợp ' + SHORT_OCC[state.ctx.occasion].toLowerCase(), groups.fit)}${part('Món khác', groups.other)}${part('Đang nghỉ giặt', groups.rest)}
       <div class="row"><button data-act="unpick" data-v="${cat}">Không dùng ${R.CATS[cat].toLowerCase()}</button></div>`);
   }
   function setSlot(cat, item) {
@@ -277,7 +305,7 @@
       <h2>Hợp dịp (bỏ trống = dịp nào cũng được)</h2>${chips(R.OCCASIONS, d.occasions, 'f-occ')}
       <h2>Tên gọi (không bắt buộc)</h2><input type="text" id="name" maxlength="60" value="${esc(d.name)}" placeholder="Ví dụ: sơ mi trắng tay dài">
       <div class="row"><button class="primary" data-act="f-save">Lưu vào tủ</button></div>
-      ${d.isNew ? '' : `<div class="row"><button data-act="build">Phối với món này</button></div><div class="row"><button data-act="f-worn">Hôm nay đã mặc</button><button class="danger" data-act="f-del">Xoá món</button></div>`}`);
+      ${d.isNew ? '' : `<div class="row"><button data-act="build">Phối với món này</button></div><div class="row"><button data-act="f-worn">Hôm nay đã mặc</button><button data-act="f-worn" data-v="-1">Hôm qua đã mặc</button></div><div class="row"><button class="danger" data-act="f-del">Xoá món</button></div>`}`);
     sheet.scrollTop = top;
   }
 
@@ -308,23 +336,25 @@
 
   // ---------- Sao lưu ----------
   async function exportData() {
-    const blob = new Blob([JSON.stringify({ app: 'tu-do', version: 1, ...data })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'tu-do', version: 1, ...data, rejected: [...readRejected()] })], { type: 'application/json' });
     const name = `tu-do-${today()}.json`;
     const file = new File([blob], name, { type: 'application/json' });
     if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') toast('Không chia sẻ được file'); }
+      try { await navigator.share({ files: [file] }); backedUp(); } catch (e) { if (e.name !== 'AbortError') toast('Không chia sẻ được file'); }
       return;
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000); backedUp();
   }
+  function backedUp() { localStorage.setItem('lastBackup', today()); render(); toast('Đã sao lưu'); }
   function parseBackup(text) {
     const j = JSON.parse(text);
     const ok = j && j.app === 'tu-do' && DB.STORES.every(s => Array.isArray(j[s]) && j[s].every(v => v && typeof v.id === 'string'))
       && j.items.every(i => R.CATS[i.cat] && R.COLORS[i.color])
       && j.cosmetics.every(c => R.COSMETICS[c.type] && R.INTENSITY[c.intensity] && Array.isArray(c.shades))
       && j.log.every(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && Array.isArray(e.itemIds))
-      && j.saved.every(s => Array.isArray(s.itemIds));
+      && j.saved.every(s => Array.isArray(s.itemIds))
+      && (j.rejected === undefined || (Array.isArray(j.rejected) && j.rejected.every(x => typeof x === 'string')));
     if (!ok) throw new Error('File không đúng định dạng');
     return j;
   }
@@ -354,8 +384,9 @@
         case 'unreject': localStorage.removeItem('rejected'); render(); toast('Đã hiện lại'); break;
         case 'remix': mix(true); render(); break;
         case 'wear': await wear(); break;
+        case 'wear-yesterday': await wear(dayOff(-1)); break;
         case 'save': {
-          const s = { id: uid(), itemIds: state.outfit.ids, ctx: { ...state.ctx } };
+          const s = { id: uid(), itemIds: state.outfit.ids, ctx: { ...state.ctx }, note: state.outfit.note || '' };
           if (data.saved.some(x => x.itemIds.slice().sort().join() === s.itemIds.slice().sort().join())) return toast('Bộ này lưu rồi');
           await DB.put('saved', s); data.saved.push(s); toast('Đã lưu bộ'); break;
         }
@@ -388,8 +419,8 @@
           sheet.close(); render(); toast('Đã lưu'); break;
         }
         case 'f-worn': {
-          const entry = { id: uid(), date: today(), itemIds: [draft.id] };
-          await DB.put('log', entry); data.log.push(entry); sheet.close(); render(); toast('Đã ghi là mặc hôm nay'); break;
+          const entry = { id: uid(), date: dayOff(Number(v) || 0), itemIds: [draft.id] };
+          await DB.put('log', entry); data.log.push(entry); sheet.close(); render(); toast(v ? 'Đã ghi là mặc hôm qua' : 'Đã ghi là mặc hôm nay'); break;
         }
         case 'f-del':
           if (!confirmTap(btn, 'Bấm lần nữa để xoá')) return;
@@ -416,7 +447,7 @@
           if (state.outfit) mix(false); sheet.close(); render(); break;
         case 'use-saved': {
           const s = data.saved.find(x => x.id === id);
-          state.outfit = { ids: s.itemIds.filter(byId), missing: [] };
+          state.must = null; state.outfit = { ids: s.itemIds.filter(byId), missing: [], look: 's' + s.id, note: savedNote(s) };
           Object.assign(state.ctx, s.ctx); mix(false); state.tab = 'today'; render(); window.scrollTo(0, 0); break;
         }
         case 'del-saved': case 'del-log': {
@@ -425,10 +456,12 @@
           await DB.del(store, id); data[store] = data[store].filter(x => x.id !== id); render(); break;
         }
         case 'export': await exportData(); break;
+        case 'backup-later': localStorage.setItem('backupLater', dayOff(3)); render(); break;
         case 'import': $('#restore').click(); break;
         case 'merge': $('#merge').click(); break;
         case 'do-restore':
           await DB.replaceAll(pendingRestore); DB.STORES.forEach(s => data[s] = pendingRestore[s]);
+          if (pendingRestore.rejected) localStorage.setItem('rejected', JSON.stringify(pendingRestore.rejected));
           state.outfit = null; sheet.close(); render(); toast('Đã khôi phục'); break;
       }
     } catch (e) { console.error(e); toast('Có lỗi: ' + e.message); }
@@ -483,7 +516,7 @@
 
   (async function start() {
     for (const s of DB.STORES) data[s] = await DB.all(s);
-    render();
+    recallOutfit(); render();
     navigator.storage?.persist?.();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   })().catch(e => { view.textContent = 'Không mở được dữ liệu: ' + e.message; });
