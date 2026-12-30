@@ -151,3 +151,13 @@ h2.tag{display:flex;align-items:baseline;justify-content:space-between;gap:8px}h
 .want .more{margin:0;background:none;border:1px dashed var(--soft);font-size:24px;color:var(--soft)}
 .tile[aria-pressed=true] .ph{outline:3px solid var(--ink);outline-offset:-3px}
 .wantgo{position:sticky;bottom:0;padding-top:12px;z-index:2}.wantgo .primary{border-radius:999px}
+
+/* Có nên mua không */
+.verdict{display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;background:var(--acc-bg);margin-bottom:6px}
+.verdict .mini{width:72px;height:88px}.verdict .mini img{width:62px;height:78px}
+.verdict b{font-family:ui-serif,"New York",Georgia,serif;font-weight:500;font-size:24px}.verdict p{margin:4px 0 0;font-size:14px}
+.verdict.v0 b{color:var(--danger)}.verdict.v1 b{color:var(--warn)}
+.score{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.score i{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;background:var(--ink);color:var(--bg)}
+.score.s1 i{background:none;border:1.5px solid var(--warn);color:var(--warn)}.score.s0 i{background:none;border:1.5px solid var(--danger);color:var(--danger)}
+.score b{font-weight:500}.score small{display:block;color:var(--soft);font-size:13px}

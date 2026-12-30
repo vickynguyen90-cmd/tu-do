@@ -301,6 +301,7 @@
     return `${header(data.items.length + ' món', 'Tủ đồ')}
       ${circles({ all: 'Tất cả', ...R.CATS, forgotten: 'Bị quên' }, state.filter, 'filter')}
       <button class="fab" data-act="add-item" aria-label="Thêm món"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" class="wantadd" data-act="buy"><i>?</i><span>Có nên mua không?<small>Đang ở tiệm thì chấm thử trước khi mua</small></span></button>
       ${state.filter === 'forgotten' ? viewForgotten() : `<div class="grid three">${list.map(i => tile(i, 'edit-item')).join('')}</div>
       ${list.length ? '' : '<p class="note">Chưa có món nào ở đây.</p>'}`}`;
   }
@@ -456,24 +457,54 @@
     draft.isNew = !item;
     drawItemForm();
   }
+  // Kết quả chấm: kết luận, 3 tiêu chí, món giống đã có, vài bộ mẫu.
+  function drawJudge() {
+    const d = draft, r = Buy.judge(cleanItem(d), data.items, data.log, allLooks().filter(l => !readRejected().has(l.id)));
+    const pic = i => safeImg(i.photo) ? `<img${raw(i.photo)} src="${safeImg(i.photo)}" alt="${esc(i.name || '')}">` : dot(R.COLORS[i.color]?.[1]);
+    const word = ['Khoan mua', 'Cân nhắc thêm', 'Nên mua'][r.level];
+    const main = ['top', 'bottom', 'coat'].includes(d.cat);
+    const lead = r.level === 2 ? 'Hợp tủ đồ của bạn. Mặc thử thấy vừa và thoải mái thì mua.'
+      : r.twins.length ? `Trong tủ đã có ${r.twins.length} món gần giống. Chỉ mua khi món cũ đã hư hoặc không còn mặc.`
+      : !r.mix.score ? 'Mua về dễ nằm trong tủ vì khó phối với đồ đang có.'
+      : r.style.stray ? 'Màu này lạ so với đồ bạn đang mặc, dễ mua về rồi bỏ quên.'
+      : r.level ? 'Mặc được, nhưng chưa hợp hẳn. Về nhà nghĩ thêm một hôm rồi tính.' : 'Ít hợp với tủ đồ của bạn.';
+    const row = (score, title, text) => `<div class="score s${score}"><i aria-hidden="true">${['✕', '~', '✓'][score]}</i><span><b>${title}</b><small>${text}</small></span></div>`;
+    openSheet('Có nên mua không?', `
+      <div class="verdict v${r.level}"><span class="mini">${pic(d)}</span><div><b>${word}</b><p>${lead}</p></div></div>
+      ${row(r.mix.score, 'Phối được với đồ đang có', r.mix.count ? `${r.mix.count} ${main ? 'cách phối với quần áo' : 'bộ dùng được món này'} trong tủ` : 'Chưa tìm được bộ nào hợp')}
+      ${row(r.style.score, 'Hợp kiểu mặc thường ngày', r.style.why.join(' '))}
+      ${row(r.use.score, 'Mặc được nhiều dịp', r.use.occ.length ? r.use.occ.map(o => R.OCCASIONS[o]).join(', ') : 'Hầu như không có dịp mặc')}
+      ${r.twins.length ? `<h2>Gần giống món bạn đã có</h2><div class="grid three">${r.twins.slice(0, 6).map(i => `<div class="tile"><span class="ph">${pic(i)}</span><span>${esc(i.name || R.CATS[i.cat])}</span></div>`).join('')}</div>` : ''}
+      ${r.picks.length ? `<h2>Mua về thì mặc như vầy</h2><div class="looks">${r.picks.map(m => `<div><div class="cover">${[...m.items].sort((a, b) => (b.id === d.id) - (a.id === d.id)).filter(i => i.cat !== 'socks').slice(0, 4).map(pic).join('')}</div><div class="cap"><span>${m.occ.map(o => SHORT_OCC[o]).join(', ')}</span></div></div>`).join('')}</div>` : ''}
+      <div class="row"><button data-act="buy-edit">Sửa lại</button><button data-act="close">Thôi, không mua</button></div>
+      <div class="row"><button data-act="f-save">Mua rồi, thêm vào tủ</button></div>`);
+  }
+  function cleanItem(d) {
+    const { isNew, more, buy, ...item } = d;
+    item.onePiece = item.cat === 'bottom' && !!item.onePiece;
+    item.needsSocks = item.cat === 'shoes' && !!item.needsSocks;
+    return item;
+  }
   function drawItemForm() {
     const d = draft, img = safeImg(d.photo), top = sheet.scrollTop;
-    openSheet(d.isNew ? 'Thêm món' : 'Sửa món', `
+    const nameBox = `<h2>${d.buy ? 'Món gì? Ghi rõ kiểu để chấm đúng' : 'Tên gọi (không bắt buộc)'}</h2><input type="text" id="name" maxlength="60" value="${esc(d.name)}" placeholder="${d.buy ? 'Ví dụ: chân váy ngắn, áo ba lỗ, giày cao gót' : 'Ví dụ: sơ mi trắng tay dài'}">`;
+    openSheet(d.buy ? 'Có nên mua không?' : d.isNew ? 'Thêm món' : 'Sửa món', `
       <label class="photo">${img ? `<img src="${img}" alt="Ảnh món đồ">` : 'Chụp hoặc chọn ảnh'}<input type="file" id="photo" accept="image/*" hidden></label>
+      ${d.buy ? nameBox : ''}
       <h2>Loại</h2>${chips(R.CATS, d.cat, 'f-cat')}
       ${d.cat === 'bottom' ? `<h2>Kiểu</h2>${chips({ long: 'Quần dài/chân váy', shorts: 'Quần đùi, short', one: 'Váy liền, jumpsuit' }, d.onePiece ? 'one' : R.isShorts(d) ? 'shorts' : 'long', 'f-kind')}` : ''}
       ${d.cat === 'top' || (d.cat === 'bottom' && d.onePiece) ? `<h2>Hai dây</h2>${chips({ no: 'Không', yes: 'Có, cần áo khoác' }, R.isStraps(d) ? 'yes' : 'no', 'f-straps')}` : ''}
       ${d.cat === 'shoes' ? `<h2>Mang vớ</h2>${chips({ no: 'Không cần', yes: 'Cần vớ' }, d.needsSocks ? 'yes' : 'no', 'f-socks')}` : ''}
       <h2>Màu chính</h2>${chips(Object.fromEntries(Object.entries(R.COLORS).map(([k, v]) => [k, v[0]])), d.color, 'f-color', k => dot(R.COLORS[k][1]))}
       <h2>Độ trang trọng</h2>${chips({ 1: 'Thoải mái', 2: 'Lịch sự', 3: 'Sang' }, String(d.formality), 'f-formality')}
-      <h2>Hợp dịp (bỏ trống = dịp nào cũng được)</h2>${chips(R.OCCASIONS, d.occasions, 'f-occ')}
+      <h2>${d.buy ? 'Bạn sẽ mặc nó đi đâu? Chọn thật lòng nha' : 'Hợp dịp (bỏ trống = dịp nào cũng được)'}</h2>${chips(R.OCCASIONS, d.occasions, 'f-occ')}
       <button type="button" class="more" data-act="f-more" aria-expanded="${!!d.more}">Chi tiết thêm${['top', 'bottom', 'coat'].includes(d.cat) ? ': phom, chất vải, hoạ tiết' : ''}<span>${d.more ? '−' : '+'}</span></button>
       ${d.more ? `<h2>Tông</h2>${chips({ no: 'Thường', yes: 'Pastel' }, d.pastel ? 'yes' : 'no', 'f-pastel')}
       ${['top', 'bottom', 'coat'].includes(d.cat) ? `<h2>Phom</h2>${chips({ fitted: 'Ôm gọn', regular: 'Vừa', loose: 'Rộng' }, R.fitOf(d), 'f-fit')}
       <h2>Chất vải</h2>${chips({ flowy: 'Rủ', soft: 'Thường', stiff: 'Đứng form' }, R.drapeOf(d), 'f-drape')}
       <h2>Hoạ tiết</h2>${chips({ no: 'Trơn', yes: 'Có in, hoa, kẻ' }, R.isPatterned(d) ? 'yes' : 'no', 'f-pattern')}` : ''}` : ''}
-      <h2>Tên gọi (không bắt buộc)</h2><input type="text" id="name" maxlength="60" value="${esc(d.name)}" placeholder="Ví dụ: sơ mi trắng tay dài">
-      <div class="row"><button class="primary" data-act="f-save">Lưu vào tủ</button></div>
+      ${d.buy ? '' : nameBox}
+      <div class="row"><button class="primary" data-act="${d.buy ? 'buy-judge' : 'f-save'}">${d.buy ? 'Chấm món này' : 'Lưu vào tủ'}</button></div>
       ${d.isNew ? '' : `<div class="row"><button data-act="build">Phối với món này</button></div><div class="row"><button data-act="f-worn">Hôm nay đã mặc</button><button data-act="f-worn" data-v="-1">Hôm qua đã mặc</button></div><div class="row"><button class="danger" data-act="f-del">Xoá món</button></div>`}`);
     sheet.scrollTop = top;
   }
@@ -579,8 +610,16 @@
         case 'cfilter': state.cfilter = v; render(); break;
         case 'close': sheet.close(); break;
         case 'add-item': itemForm(); break;
+        case 'buy': itemForm(); draft.buy = true; draft.more = true; drawItemForm(); sheet.scrollTop = 0; break;
+        case 'buy-edit': drawItemForm(); sheet.scrollTop = 0; break;
+        case 'buy-judge':
+          if (!draft.name.trim() && ['top', 'bottom', 'shoes'].includes(draft.cat)) return toast('Ghi tên món giúp tui, ví dụ: chân váy ngắn');
+          if (!draft.occasions.length) return toast('Chọn ít nhất một dịp bạn sẽ mặc');
+          drawJudge(); break;
         case 'edit-item': itemForm(byId(id)); break;
-        case 'f-cat': draft.cat = v; drawItemForm(); break;
+        case 'f-cat':
+          if (draft.buy && draft.cat !== v) for (const k of ['fit', 'drape', 'pattern', 'straps', 'shorts', 'onePiece']) delete draft[k];
+          draft.cat = v; drawItemForm(); break;
         case 'f-kind': draft.onePiece = v === 'one'; draft.shorts = v === 'shorts'; drawItemForm(); break;
         case 'f-fit': draft.fit = v; drawItemForm(); break;
         case 'f-drape': draft.drape = v; drawItemForm(); break;
@@ -593,9 +632,7 @@
         case 'f-formality': draft.formality = Number(v); drawItemForm(); break;
         case 'f-occ': draft.occasions = draft.occasions.includes(v) ? draft.occasions.filter(x => x !== v) : [...draft.occasions, v]; drawItemForm(); break;
         case 'f-save': {
-          const { isNew, more, ...item } = draft;
-          item.onePiece = item.cat === 'bottom' && !!item.onePiece;
-          item.needsSocks = item.cat === 'shoes' && !!item.needsSocks;
+          const item = cleanItem(draft);
           await DB.put('items', item);
           data.items = data.items.filter(i => i.id !== item.id).concat(item);
           sheet.close(); render(); toast('Đã lưu'); break;
