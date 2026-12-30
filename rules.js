@@ -80,6 +80,9 @@
   const harmonious = items => colorCount(items) <= 3 && items.filter(isPatterned).length <= 1;
   const accKind = i => named(i, /thắt lưng/i) ? 'belt' : named(i, /nón|mũ/i) ? 'hat' : 'other';
 
+  // Chân váy hồng không đi với sơ mi, kể cả sơ mi khoác ngoài.
+  const skirtShirt = items => items.some(i => i.cat === 'bottom' && !i.onePiece && i.color === 'pink' && named(i, /váy/i)) && items.some(i => i.cat === 'top' && named(i, /sơ mi/i));
+
   const hatBlocked = (i, occasion) => occasion === 'work' && i.cat === 'acc' && accKind(i) === 'hat';
 
   // Gợi ý cách mặc cho bộ đang chọn.
@@ -114,6 +117,7 @@
     if (items.filter(isPatterned).length > 1) out.push('Đang có hơn một món hoạ tiết.');
     if (items.some(i => hatBlocked(i, ctx.occasion))) out.push('Đi làm thì không đội nón.');
     if (ctx.dresscode !== 'black' && allDark(items)) out.push('Cả bộ đang tối màu, thử đổi một món sáng hơn.');
+    if (skirtShirt(items)) out.push('Chân váy hồng không hợp với sơ mi.');
     if (colorCount(items) > 3) out.push('Bộ này hơn 3 màu.');
     return out;
   }
@@ -223,7 +227,7 @@
         if (!items.length) continue;
         const [b, t] = base;
         const bulky = t && fitOf(b) === 'loose' && fitOf(t) === 'loose' ? 4 : 0;
-        combos.push({ items, score: outfitScore(items, ctx) + fresh(items) - bulky - (harmonious(items) ? 0 : 20) - (ctx.dresscode !== 'black' && allDark(base) ? 20 : 0) + rand() * 0.5 });
+        combos.push({ items, score: outfitScore(items, ctx) + fresh(items) - bulky - (harmonious(items) ? 0 : 20) - (skirtShirt(items) ? 40 : 0) - (ctx.dresscode !== 'black' && allDark(base) ? 20 : 0) + rand() * 0.5 });
       }
     }
     if (!combos.length) return { items: [], key: '', missing };
@@ -265,7 +269,7 @@
     const top = items.find(i => i.cat === 'top');
     let over = null;
     if (layering && ctx.place !== 'hot' && top && !named(top, /sơ mi|hoodie/i)) {
-      over = best('top', false, i => named(i, /sơ mi/i));
+      over = best('top', false, i => named(i, /sơ mi/i) && !skirtShirt(items.concat(i)));
       if (over) items.push(over);
     }
     if (needsCoat(ctx) || items.some(isStraps)) add('coat');
@@ -342,6 +346,6 @@
     return { tone, level, picks: out };
   }
 
-  const api = { fitsOccasion, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
+  const api = { fitsOccasion, shoeBlocked, colorCount, isBlazer, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

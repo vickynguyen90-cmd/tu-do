@@ -123,3 +123,20 @@ h2.tag{display:flex;align-items:baseline;justify-content:space-between;gap:8px}h
 .more{display:flex;justify-content:space-between;width:100%;margin-top:18px;padding:12px 14px;border-radius:14px;text-align:left}
 .tile{overflow:visible;border-radius:0}
 #toast{bottom:calc(env(safe-area-inset-bottom) + 148px);z-index:6}
+
+/* Soạn vali */
+.tripcard{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;border-radius:16px;text-align:left;background:var(--card);border:1px solid var(--line)}
+.tripcard svg{width:26px;height:26px;flex:none}.tripcard small,.days small,.tick small{display:block;color:var(--soft);font-size:12px;font-weight:400}
+.back{border:0;background:none;padding:4px 0;min-height:36px;color:var(--soft)}
+.tripform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.tripform label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--soft);min-width:0}.tripform label:first-child{grid-column:1/-1}
+.tripform input,.tripform select{width:100%;min-width:0;min-height:46px;font-size:16px;-webkit-appearance:none;appearance:none}
+.days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.days button{border:0;background:none;padding:0;text-align:left;min-width:0}.days .cover{margin-bottom:6px}.days .now .cover{outline:2px solid var(--ink);outline-offset:2px}
+.tick{display:flex;align-items:center;gap:12px;width:100%;padding:8px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left;min-height:48px}
+.tick>i{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--soft)}
+.tick[aria-checked=true]>i{background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9a48f' stroke-width='3'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/16px no-repeat;border-color:var(--ink)}
+.tick[aria-checked=true]>span:last-child{color:var(--soft);text-decoration:line-through}
+.mini{flex:none;width:44px;height:52px;border-radius:10px;background:#efe6db;display:flex;align-items:center;justify-content:center;overflow:hidden;isolation:isolate}.mini img{width:38px;height:46px;object-fit:contain}
+.tripform input,.tripform select{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:0 14px;font-family:inherit;text-align:left}
+.tripform input::-webkit-date-and-time-value{text-align:left}

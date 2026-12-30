@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const R = window.Rules, L = window.Looks;
+  const R = window.Rules, L = window.Looks, T = window.Trip;
   const $ = (s, el = document) => el.querySelector(s);
   const view = $('#view'), sheet = $('#sheet');
   const data = { items: [], cosmetics: [], log: [], saved: [] };
@@ -8,6 +8,7 @@
     tab: 'today', filter: 'all', cfilter: 'lip',
     ctx: Object.assign({ occasion: 'work', place: 'mild', dresscode: 'free', style: 'basic' }, readCtx()),
     outfit: null, makeup: null, showFilter: false, seen: new Set(), seenLooks: new Set(), must: null,
+    trip: null, tripForm: null, tripDay: 0, tripSeen: new Set(), tripAuto: new Set(),
   };
 
   // Dịp đã bỏ (Ở nhà) thì chuyển về Cà phê.
@@ -82,12 +83,91 @@
     } catch { /* dữ liệu nhớ bị hỏng thì bỏ qua */ }
   }
 
+  // ---------- Soạn vali ----------
+  const TRIP_PLACES = { mild: 'Mát', hot: 'Nóng', cold: 'Lạnh' };
+  const okTrip = t => !!t && /^\d{4}-\d{2}-\d{2}$/.test(t.start) && !!TRIP_PLACES[t.place] && Array.isArray(t.days) && t.days.length > 0 && t.days.length <= T.MAX_DAYS
+    && t.days.every(d => d && ['travel', 'beach'].includes(d.type) && Array.isArray(d.ids)) && Array.isArray(t.checked);
+  const readTrip = () => { try { const t = JSON.parse(localStorage.getItem('trip')); return okTrip(t) ? t : null; } catch { return null; } };
+  const saveTrip = t => { state.trip = t; if (t) localStorage.setItem('trip', JSON.stringify(t)); else localStorage.removeItem('trip'); };
+  const tripEnd = t => T.dateAdd(t.start, t.days.length - 1);
+  const tripShape = t => ({ start: t.start, place: t.place, types: t.days.map(d => d.type) });
+  const wornId = n => `trip-${state.trip.start}-${n}`;
+  const isWorn = n => data.log.some(e => e.id === wornId(n));
+  const shortDate = s => s.slice(8) + '/' + s.slice(5, 7);
+  // Bộ phối sẵn cộng với bộ bạn đã lưu.
+  function allLooks() {
+    const mine = data.saved.map(s => ({ id: 's' + s.id, occ: [okCtx(s.ctx || {}).occasion], ids: s.itemIds, note: savedNote(s) }))
+      .filter(m => !L.lookOf(m.ids)?.occ.includes(m.occ[0])); // trùng bộ phối sẵn thì thôi, khỏi ra gấp đôi
+    return L.LOOKS.concat(mine);
+  }
+  // Còn 1-2 ngày là đi thì để dành đồ trong vali, coi như đang nghỉ giặt.
+  function dailyLog() {
+    const t = state.trip, now = today();
+    if (!t || now >= t.start || T.dateAdd(now, 2) < t.start) return data.log;
+    return data.log.concat({ id: 'vali', date: now, itemIds: t.days.flatMap(d => d.ids) });
+  }
+  function tripCard() {
+    const t = state.trip, now = today();
+    if (t && now <= tripEnd(t)) {
+      const n = t.days.findIndex((d, k) => T.dateAdd(t.start, k) === now);
+      return `<button type="button" class="tripcard" data-act="trip">${icon('travel')}<span><b>${n < 0 ? 'Vali cho chuyến ' + shortDate(t.start) : 'Đang đi chơi, ngày ' + (n + 1)}</b><small>${n < 0 ? `${t.days.length} ngày, chạm để xem lịch mặc và xếp đồ` : 'Chạm để xem bộ hôm nay'}</small></span></button>`;
+    }
+    return ['travel', 'beach'].includes(state.ctx.occasion) ? `<button type="button" class="tripcard" data-act="trip">${icon('travel')}<span><b>Đi dài ngày?</b><small>Soạn vali: app chọn đồ cho từng ngày</small></span></button>` : '';
+  }
+  function viewTrip() {
+    const t = state.trip, f = state.tripForm;
+    const opts = (from, to, cur) => Array.from({ length: to - from + 1 }, (_, k) => `<option${k + from === cur ? ' selected' : ''}>${k + from}</option>`).join('');
+    const form = `<div class="tripform"><label>Ngày đi<input type="date" id="t-start" value="${esc(f.start)}"></label>
+        <label>Số ngày<select id="t-days">${opts(2, T.MAX_DAYS, f.days)}</select></label>
+        <label>Mấy ngày đi biển<select id="t-beach">${opts(0, f.days, f.beach)}</select></label></div>
+      <h2>Thời tiết</h2>${chips(TRIP_PLACES, f.place, 't-place')}
+      <div class="row"><button class="primary" data-act="t-plan">${t ? 'Soạn lại từ đầu' : 'Soạn đồ cho tui'}</button></div>`;
+    let h = `<button class="back" data-act="t-back">‹ Hôm nay</button>` + header(t ? `${shortDate(t.start)} tới ${shortDate(tripEnd(t))}, ${t.days.length} ngày` : 'Đi chơi dài ngày', 'Soạn vali');
+    if (!t) return h + form + '<p class="note">Ưu tiên đồ chưa mặc hoặc ít mặc. Quần, váy, áo khoác có thể mặc lại một lần, cả chuyến tối đa 2 đôi giày và 2 túi.</p>';
+    const now = today();
+    h += `<h2>Lịch mặc</h2><div class="days">${t.days.map((d, n) => {
+      const its = d.ids.map(byId).filter(Boolean), date = T.dateAdd(t.start, n);
+      return `<button type="button" data-act="t-day" data-v="${n}"${date === now ? ' class="now"' : ''}><span class="cover">${its.filter(i => ['top', 'bottom', 'coat', 'shoes'].includes(i.cat)).slice(0, 4).map(i => safeImg(i.photo) ? `<img${raw(i.photo)} src="${safeImg(i.photo)}" alt="${esc(i.name)}">` : dot(R.COLORS[i.color]?.[1])).join('') || '<small>Chưa có đồ hợp</small>'}</span>
+        <b>Ngày ${n + 1}</b><small>${shortDate(date)} · ${d.type === 'beach' ? 'Đi biển' : 'Đi phố'}${isWorn(n) ? ' · Đã mặc' : ''}</small></button>`;
+    }).join('')}</div>`;
+    const p = T.packing(data.items, t.days, t.place), all = p.list.length + p.extras.length;
+    const key = x => x.item ? x.item.id : 'x:' + x.split(':')[0], done = p.list.concat(p.extras).filter(x => t.checked.includes(key(x))).length;
+    const tick = (k, body) => `<button type="button" class="tick" role="checkbox" aria-checked="${t.checked.includes(k)}" data-act="t-check" data-id="${esc(k)}"><i></i>${body}</button>`;
+    h += `<h2>Xếp vali · ${done}/${all}</h2>${p.list.map(x => tick(key(x), `<span class="mini">${safeImg(x.item.photo) ? `<img${raw(x.item.photo)} src="${safeImg(x.item.photo)}" alt="">` : dot(R.COLORS[x.item.color]?.[1])}</span><span>${esc(x.item.name || R.CATS[x.item.cat])}<small>Ngày ${x.on.join(', ')}</small></span>`)).join('')}
+      ${p.extras.map(x => tick(key(x), `<span>${esc(x)}</span>`)).join('')}`;
+    return h + `<details><summary>Đổi ngày đi, thời tiết</summary>${form}<p class="note">Soạn lại sẽ thay hết lịch mặc và dấu đã xếp.</p></details>
+      <div class="row"><button class="danger" data-act="t-del">Xoá chuyến này</button></div>`;
+  }
+  function daySheet(n) {
+    const t = state.trip, d = t.days[n], date = T.dateAdd(t.start, n), its = d.ids.map(byId).filter(Boolean), worn = isWorn(n);
+    state.tripDay = n;
+    const notes = d.note ? [d.note] : R.styleNotes(its, { occasion: d.type, place: t.place, dresscode: 'free', style: 'basic' });
+    openSheet(`Ngày ${n + 1}, ${shortDate(date)}`, `${its.length ? board(its, its.some(i => i.onePiece), 'none') : '<p class="warn">Không còn món hợp cho ngày này. Thử đổi đi phố hoặc đi biển.</p>'}
+      ${d.auto ? '<p class="note">Bộ này app tự ghép vì hết bộ phối sẵn hợp.</p>' : ''}
+      ${notes.map(x => `<div class="line">${esc(x)}</div>`).join('')}
+      <p class="note">${its.map(i => esc(i.name || R.CATS[i.cat])).join(', ')}</p>
+      ${worn ? '' : `<div class="row"><button data-act="t-swap">Đổi bộ khác</button><button data-act="t-type">${d.type === 'beach' ? 'Đổi thành đi phố' : 'Đổi thành đi biển'}</button></div>`}
+      ${date <= today() && its.length ? `<div class="row"><button class="${worn ? '' : 'primary'}" data-act="t-worn">${worn ? 'Bỏ dấu đã mặc' : 'Mặc bộ này'}</button></div>` : ''}`);
+  }
+  function changeDay(n, type) {
+    const t = state.trip, days = t.days.map((d, k) => k === n && type ? { ...d, type } : d);
+    const old = t.days[n].look; if (old) state.tripSeen.add(old);
+    const opts = { seen: state.tripSeen, seenAuto: state.tripAuto, rejected: readRejected() }, shape = tripShape({ ...t, days });
+    let next = T.swapDay(allLooks(), data.items, data.log, shape, days, n, opts);
+    if (!next) { toast('Hết đồ hợp cho ngày này'); return; }
+    // Đi hết vòng bộ phối sẵn thì quay lại từ đầu, khỏi phải tự ghép.
+    if (next.auto && state.tripSeen.size > 1) { state.tripSeen.clear(); if (!type && old) state.tripSeen.add(old); const again = T.swapDay(allLooks(), data.items, data.log, shape, days, n, opts); if (again && !again.auto) next = again; }
+    const list = t.days.slice(); list[n] = next; const packed = new Set(list.flatMap(d => d.ids));
+    saveTrip({ ...t, days: list, checked: t.checked.filter(k => k.startsWith('x:') || packed.has(k)) });
+    render(); daySheet(n);
+  }
+
   // ---------- Màn hình ----------
   function render() {
     keepOutfit();
     document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', false));
-    $(`#tabs [data-tab="${state.tab}"]`).setAttribute('aria-current', 'page');
-    view.innerHTML = ({ today: viewToday, closet: viewCloset, makeup: viewMakeup, saved: viewSaved })[state.tab]();
+    $(`#tabs [data-tab="${state.tab === 'trip' ? 'today' : state.tab}"]`).setAttribute('aria-current', 'page');
+    view.innerHTML = ({ today: viewToday, closet: viewCloset, makeup: viewMakeup, saved: viewSaved, trip: viewTrip })[state.tab]();
   }
 
   function viewToday() {
@@ -98,6 +178,7 @@
       ${state.showFilter ? `<h2>Dresscode</h2>${chips(R.DRESSCODES, state.ctx.dresscode, 'dresscode')}<h2>Kiểu phối</h2>${chips(R.STYLES, state.ctx.style, 'style')}` : ''}
       ${state.outfit ? '' : '<div class="row"><button class="primary" data-act="suggest">Gợi ý cho tui</button></div>'}`;
     if (needBackup()) h += `<div class="remind"><span>${localStorage.getItem('lastBackup') ? 'Hơn 2 tuần chưa sao lưu tủ đồ.' : 'Nhớ sao lưu tủ đồ, đồ chỉ nằm trên máy này.'}</span><button data-act="export">Sao lưu</button><button data-act="backup-later">Để sau</button></div>`;
+    if (data.items.length) h += tripCard();
     if (!data.items.length) return h + `<p class="note">Tủ còn trống. Qua mục Tủ đồ để thêm vài món: ít nhất một áo, một quần hoặc váy và một đôi giày.</p>`;
     const o = state.outfit;
     if (!o) return h;
@@ -128,13 +209,13 @@
   }
 
   // Bày cả bộ lên một bảng trắng như trang tạp chí; chạm vào món để đổi.
-  function board(items, onePiece) {
+  function board(items, onePiece, act = 'swap') {
     const seen = {};
     return `<div class="board${onePiece ? ' one' : ''}">${items.map(it => {
       const second = seen[it.cat]; seen[it.cat] = true;
       const slot = !second ? it.cat : it.cat === 'top' ? 'over' : it.cat + '2';
       const img = safeImg(it.photo), name = esc(it.name || R.CATS[it.cat]);
-      return `<button type="button" class="piece p-${slot}${raw(img) ? ' raw' : ''}" data-act="swap" data-id="${esc(it.id)}" aria-label="Đổi ${name}">
+      return `<button type="button" class="piece p-${slot}${raw(img) ? ' raw' : ''}" data-act="${act}" data-id="${esc(it.id)}" aria-label="${act === 'swap' ? 'Đổi ' : ''}${name}">
         ${img ? `<img src="${img}" alt="">` : `${dot(R.COLORS[it.color]?.[1])}<small>${name}</small>`}</button>`;
     }).join('')}</div>`;
   }
@@ -196,15 +277,13 @@
   const savedNote = s => s.note || L.lookOf(s.itemIds)?.note || '';
   function suggest() {
     // Ưu tiên bộ phối sẵn và bộ bạn đã lưu; không có bộ hợp mới để app tự ghép.
-    const mine = data.saved.map(s => ({ id: 's' + s.id, occ: [okCtx(s.ctx || {}).occasion], ids: s.itemIds, note: savedNote(s) }))
-      .filter(m => !L.lookOf(m.ids)?.occ.includes(m.occ[0])); // trùng bộ phối sẵn thì thôi, khỏi ra gấp đôi
-    const all = L.LOOKS.concat(mine), rejected = readRejected();
-    const fresh = state.must ? null : L.tryNew(all, data.items, data.log, state.ctx, today(), { rejected, seen: state.seen });
-    const found = fresh ? null : L.pickLook(all, data.items, data.log, state.ctx, today(), { seen: state.seenLooks, rejected, must: byId(state.must) });
+    const all = allLooks(), rejected = readRejected(), log = dailyLog();
+    const fresh = state.must ? null : L.tryNew(all, data.items, log, state.ctx, today(), { rejected, seen: state.seen });
+    const found = fresh ? null : L.pickLook(all, data.items, log, state.ctx, today(), { seen: state.seenLooks, rejected, must: byId(state.must) });
     if (fresh) state.outfit = { ids: fresh.ids, missing: [], newId: fresh.newId };
     else if (found) state.outfit = { ids: found.ids, missing: [], look: found.id, note: found.note };
     else {
-      const r = R.suggest(data.items, data.log, state.ctx, today(), { seen: state.seen, must: byId(state.must) });
+      const r = R.suggest(data.items, log, state.ctx, today(), { seen: state.seen, must: byId(state.must) });
       state.outfit = { ids: r.items.map(i => i.id), missing: r.missing };
     }
     mix(false);
@@ -362,7 +441,7 @@
 
   // ---------- Sao lưu ----------
   async function exportData() {
-    const blob = new Blob([JSON.stringify({ app: 'tu-do', version: 1, ...data, rejected: [...readRejected()] })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'tu-do', version: 1, ...data, rejected: [...readRejected()], trip: state.trip || undefined })], { type: 'application/json' });
     const name = `tu-do-${today()}.json`;
     const file = new File([blob], name, { type: 'application/json' });
     if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) {
@@ -459,6 +538,35 @@
           if (!confirmTap(btn, 'Bấm lần nữa để xoá')) return;
           await DB.del('items', draft.id); data.items = data.items.filter(i => i.id !== draft.id);
           state.outfit = null; sheet.close(); render(); break;
+        case 'trip': {
+          const t = state.trip && today() <= tripEnd(state.trip) ? state.trip : null;
+          if (!t) saveTrip(null);
+          state.tripForm = t ? { start: t.start, days: t.days.length, beach: t.days.filter(d => d.type === 'beach').length, place: t.place } : { start: dayOff(1), days: 5, beach: 0, place: 'mild' };
+          state.tab = 'trip'; render(); window.scrollTo(0, 0); break;
+        }
+        case 't-back': state.tab = 'today'; render(); window.scrollTo(0, 0); break;
+        case 't-place': state.tripForm.place = v; btn.parentElement.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b === btn)); break;
+        case 't-plan': {
+          const f = state.tripForm;
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(f.start)) return toast('Chọn ngày đi trước nha');
+          if (T.dateAdd(f.start, f.days - 1) < today()) return toast('Chuyến này qua rồi, chọn lại ngày đi');
+          if (state.trip && !confirmTap(btn, 'Bấm lần nữa để thay')) return;
+          const shape = { start: f.start, place: f.place, types: T.dayTypes(f.days, f.beach) };
+          const days = T.plan(allLooks(), data.items, data.log, shape, { rejected: readRejected() });
+          if (!days.some(d => d.ids.length)) return toast('Tủ chưa đủ đồ để soạn');
+          saveTrip({ start: f.start, place: f.place, days, checked: [] }); state.tripSeen.clear(); state.tripAuto.clear(); render(); window.scrollTo(0, 0); break;
+        }
+        case 't-day': state.tripSeen.clear(); state.tripAuto.clear(); daySheet(Number(v)); break;
+        case 't-swap': changeDay(state.tripDay); break;
+        case 't-type': state.tripSeen.clear(); changeDay(state.tripDay, state.trip.days[state.tripDay].type === 'beach' ? 'travel' : 'beach'); break;
+        case 't-check': { const t = state.trip; saveTrip({ ...t, checked: t.checked.includes(id) ? t.checked.filter(x => x !== id) : [...t.checked, id] }); render(); break; }
+        case 't-worn': {
+          const n = state.tripDay, key = wornId(n);
+          if (isWorn(n)) { await DB.del('log', key); data.log = data.log.filter(e => e.id !== key); }
+          else { const e = { id: key, date: T.dateAdd(state.trip.start, n), itemIds: state.trip.days[n].ids }; await DB.put('log', e); data.log.push(e); }
+          sheet.close(); render(); toast(isWorn(n) ? 'Đã ghi là đã mặc' : 'Đã bỏ dấu'); break;
+        }
+        case 't-del': if (!confirmTap(btn, 'Bấm lần nữa để xoá')) return; saveTrip(null); state.tab = 'today'; render(); window.scrollTo(0, 0); break;
         case 'add-cos': cosForm(); break;
         case 'edit-cos': cosForm(data.cosmetics.find(c => c.id === id)); break;
         case 'c-type': cdraft.type = v; drawCosForm(); break;
@@ -496,6 +604,7 @@
         case 'photos-rest': await putPhotos(pendingPhotos); sheet.close(); render(); toast(`Đã thay thêm ${pendingPhotos.length} ảnh`); break;
         case 'do-restore':
           await DB.replaceAll(pendingRestore); DB.STORES.forEach(s => data[s] = pendingRestore[s]);
+          saveTrip(okTrip(pendingRestore.trip) ? pendingRestore.trip : null);
           if (pendingRestore.rejected) localStorage.setItem('rejected', JSON.stringify(pendingRestore.rejected));
           state.outfit = null; sheet.close(); render(); toast('Đã khôi phục'); break;
       }
@@ -512,6 +621,13 @@
   document.addEventListener('change', async ev => {
     const t = ev.target, file = t.files?.[0];
     if (t.id === 'place') { state.must = null; state.ctx.place = t.value; localStorage.setItem('ctx', JSON.stringify(state.ctx)); state.seen.clear(); state.outfit = null; render(); return; }
+    if (t.id.startsWith('t-')) {
+      const f = state.tripForm;
+      if (t.id === 't-start') f.start = t.value;
+      if (t.id === 't-days') { f.days = Number(t.value); f.beach = Math.min(f.beach, f.days); $('#t-beach').innerHTML = Array.from({ length: f.days + 1 }, (_, k) => `<option${k === f.beach ? ' selected' : ''}>${k}</option>`).join(''); }
+      if (t.id === 't-beach') f.beach = Number(t.value);
+      return;
+    }
     if (!file) return;
     try {
       if (t.id === 'photo') {
@@ -562,7 +678,7 @@
 
   (async function start() {
     for (const s of DB.STORES) data[s] = await DB.all(s);
-    recallOutfit(); render();
+    state.trip = readTrip(); recallOutfit(); render();
     navigator.storage?.persist?.();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   })().catch(e => { view.textContent = 'Không mở được dữ liệu: ' + e.message; });
