@@ -301,10 +301,12 @@
     if (notes.length) h += `<h2>Mặc sao cho đẹp</h2>${notes.map(n => `<div class="line">${esc(n)}</div>`).join('')}`;
     h += `<h2>Make up đi kèm</h2>`;
     const picks = state.makeup?.picks || [];
+    const mixes = Object.entries(state.makeup?.mixes || {}).filter(([, m]) => m);
+    h += mixes.map(([type, m]) => mixCard(type, m)).join('');
     h += picks.length ? picks.map(p => `<div class="line">${p.shades.map(s => dot(s.hex)).join('')}<span><b>${R.COSMETICS[p.type]}</b> ${esc(p.name)}
       <span class="note">${esc(p.shades.map(s => s.label).filter(Boolean).join(' + '))}</span></span></div>`).join('')
-      : `<p class="note">Chưa có mỹ phẩm. Thêm ở mục Make up.</p>`;
-    return h + (picks.length ? '<div class="row"><button data-act="remix">Đổi make up</button></div>' : '');
+      : mixes.length ? '' : `<p class="note">Chưa có mỹ phẩm. Thêm ở mục Make up.</p>`;
+    return h + (picks.length || mixes.length ? '<div class="row"><button data-act="remix">Đổi make up</button></div>' : '');
   }
 
   // Bày cả bộ lên một bảng trắng như trang tạp chí; chạm vào món để đổi.
@@ -348,8 +350,9 @@
       ${chips(R.COSMETICS, state.cfilter, 'cfilter')}
       <div class="row"><button class="primary" data-act="add-cos">Thêm mỹ phẩm</button></div>
       <h2>${R.COSMETICS[state.cfilter]}</h2>
-      ${list.map(c => `<button type="button" class="line" data-act="edit-cos" data-id="${esc(c.id)}">${c.shades.map(s => dot(s.hex)).join('')}<span>${esc(c.name)} <span class="note">· ${R.INTENSITY[c.intensity].toLowerCase()}</span></span></button>`).join('')
-        || '<p class="note">Chưa có món nào.</p>'}`;
+      ${list.map(c => `<button type="button" class="line" data-act="edit-cos" data-id="${esc(c.id)}">${c.shades.length > 4 ? `<span class="pal full" style="grid-template-columns:repeat(${Number(c.cols) || 5},1fr)">${c.shades.map(s => `<i style="background:${safeHex(s.hex)}"></i>`).join('')}</span>` : c.shades.map(s => dot(s.hex)).join('')}<span>${esc(c.name)} <span class="note">· ${R.INTENSITY[c.intensity].toLowerCase()}</span></span></button>`).join('')
+        || '<p class="note">Chưa có món nào.</p>'}
+      ${Mix.MIXES[state.cfilter] && list.length ? `<h2>Cách mix ${R.COSMETICS[state.cfilter].toLowerCase()}</h2>${Mix.all(data.cosmetics, state.cfilter).filter(m => m.steps.length > 1).map(m => `<details><summary>${m.steps.map(s => dot(safeHex(s.shade.hex))).join('')} ${esc(m.name)} <span class="note">· ${esc(m.occ.map(o => SHORT_OCC[o] || R.OCCASIONS[o]).join(', '))}</span></summary>${mixSteps(m)}</details>`).join('') || '<p class="note">Chưa đủ màu để mix.</p>'}` : ''}`;
   }
 
   function viewSaved() {
@@ -403,8 +406,30 @@
     }
     mix(false);
   }
+  const mixMode = type => localStorage.getItem('mixMode-' + type) === 'one' ? 'one' : 'mix';
+  // Sơ đồ nhỏ của bảng mắt, ô cần dùng được khoanh lại.
+  const palette = (c, pan) => pan && c.cols && c.shades.every((x, n) => x.pan === n + 1)
+    ? `<span class="pal" style="grid-template-columns:repeat(${Number(c.cols)},1fr)" role="img" aria-label="Hàng ${Math.ceil(pan / c.cols)}, ô ${(pan - 1) % c.cols + 1}">${c.shades.map(x => `<i style="background:${safeHex(x.hex)}"${x.pan === pan ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+  const stepKind = s => s.pan ? (s.cosmetic.cols ? `hàng ${Math.ceil(s.pan / s.cosmetic.cols)}, ô ${(s.pan - 1) % s.cosmetic.cols + 1}` : '') : (Mix.TEXTURES[s.cosmetic.type]?.[Mix.textureOf(s.cosmetic)] || '').toLowerCase();
+  const mixSteps = m => m.steps.map((s, n) => `<div class="line"><b class="stepno">${n + 1}</b>${dot(safeHex(s.shade.hex))}<span style="flex:1"><b>${esc(s.pan ? s.shade.label : s.cosmetic.name)}</b> <span class="note">${s.pan ? esc(s.cosmetic.name) + ', ' : '· '}${stepKind(s)}</span><br>${esc(s.zone)}<br><span class="note">${esc(s.role)}</span></span>${palette(s.cosmetic, s.pan)}</div>`).join('');
+  function mixCard(type, m) {
+    const eye = type === 'eye';
+    return `<details class="mixcard" data-mix="${type}"${(state.mixOpen ||= {})[type] === false ? '' : ' open'}><summary>${m.steps.map(s => dot(safeHex(s.shade.hex))).join('')} ${R.COSMETICS[type]}: ${esc(m.name)}</summary>
+      ${chips(eye ? { mix: 'Nhiều ô', one: 'Một ô' } : { mix: 'Mix nhiều màu', one: 'Một màu' }, mixMode(type), 'mix-' + type)}
+      ${mixSteps(m)}<ul class="tips">${Mix.tips(m, state.ctx).map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>`;
+  }
+  document.addEventListener('toggle', ev => { const t = ev.target.dataset?.mix; if (t) (state.mixOpen ||= {})[t] = ev.target.open; }, true);
   function mix(shuffle) {
-    state.makeup = R.suggestMakeup(data.cosmetics, state.outfit.ids.map(byId).filter(Boolean), state.ctx, { shuffle });
+    const items = state.outfit.ids.map(byId).filter(Boolean), seen = state.mixSeen ||= {};
+    const pick = (type, opts) => {
+      const last = shuffle ? seen[type] || [] : [], m = Mix.suggest(data.cosmetics, items, state.ctx, { type, mode: mixMode(type), avoid: last, ...opts });
+      seen[type] = m ? [...last, m.id].slice(-4) : [];
+      return m;
+    };
+    // Má chọn trước, son theo tông má; má đậm thì son dịu lại.
+    const blush = pick('blush'), lip = pick('lip', { tone: blush?.tone, with: blush?.level }), tone = blush?.tone || (lip?.tone === 'neutral' ? undefined : lip?.tone);
+    const eye = pick('eye', { tone, with: Math.max(blush?.level || 0, lip?.level || 0) });
+    state.makeup = { ...R.suggestMakeup(data.cosmetics.filter(c => !Mix.MIXES[c.type]), items, state.ctx, { shuffle, tone }), mixes: { eye, blush, lip } };
   }
 
   async function wear(date = today()) {
@@ -572,6 +597,7 @@
     openSheet(d.isNew ? 'Thêm mỹ phẩm' : 'Sửa mỹ phẩm', `
       <h2>Loại</h2>${chips(R.COSMETICS, d.type, 'c-type')}
       <h2>Tên</h2><input type="text" id="name" maxlength="60" value="${esc(d.name)}" placeholder="Hãng, mã son, tên bảng">
+      ${Mix.TEXTURES[d.type] ? `<h2>Chất</h2>${chips(Mix.TEXTURES[d.type], Mix.textureOf(d), 'c-tex')}` : ''}
       <h2>Độ đậm</h2>${chips({ 1: 'Nhẹ', 2: 'Vừa', 3: 'Đậm' }, String(d.intensity), 'c-int')}
       <h2>Màu</h2>
       ${d.shades.map((s, i) => `<div class="shade"><input type="color" data-shade="${i}" value="${safeHex(s.hex)}" aria-label="Màu ${i + 1}">
@@ -760,6 +786,8 @@
         case 'add-cos': cosForm(); break;
         case 'edit-cos': cosForm(data.cosmetics.find(c => c.id === id)); break;
         case 'c-type': cdraft.type = v; drawCosForm(); break;
+        case 'c-tex': cdraft.texture = v; drawCosForm(); break;
+        case 'mix-blush': case 'mix-lip': case 'mix-eye': localStorage.setItem('mixMode-' + act.slice(4), v); state.mixSeen = {}; mix(false); render(); break;
         case 'c-int': cdraft.intensity = Number(v); drawCosForm(); break;
         case 'c-add': addShade('#c4675a'); break;
         case 'c-remove': cdraft.shades.splice(Number(v), 1); drawCosForm(); break;
@@ -851,6 +879,7 @@
           merged[s] = data[s].concat(fresh); added[s] = fresh.length;
         }
         await DB.replaceAll(merged); DB.STORES.forEach(s => data[s] = merged[s]);
+        if (state.outfit && added.cosmetics) mix(false);
         render(); toast(`Đã thêm ${added.items} món đồ, ${added.cosmetics} mỹ phẩm`);
       } else if (t.id === 'photos') {
         const j = JSON.parse(await file.text());

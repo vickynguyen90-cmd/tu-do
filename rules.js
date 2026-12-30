@@ -348,7 +348,7 @@
 
   function suggestMakeup(cosmetics, items, ctx, opts = {}) {
     const rand = opts.random || Math.random;
-    const tone = outfitTone(items);
+    const tone = opts.tone || outfitTone(items);   // má đã chọn tông nào thì son, mắt theo tông đó
     let level = targetLevel(ctx);
     if (ctx.dresscode === 'pastel' || ctx.occasion === 'home') level = 1;
     const out = [];
