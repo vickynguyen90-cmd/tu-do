@@ -20,6 +20,7 @@
   const byId = id => data.items.find(i => i.id === id);
   const safeHex = h => /^#[0-9a-f]{6}$/i.test(h) ? h : '#888888';
   const safeImg = s => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s || '') ? s : '';
+  const raw = s => /^data:image\/jpeg/.test(s || '') ? ' class="raw"' : '';
   const dot = hex => `<span class="dot" style="background:${safeHex(hex)}"></span>`;
   const chips = (map, current, act, extra) => `<div class="chips">${Object.entries(map).map(([k, v]) =>
     `<button type="button" class="chip" data-act="${act}" data-v="${k}" aria-pressed="${[].concat(current).includes(k)}">${extra ? extra(k) : ''}${esc(v)}</button>`).join('')}</div>`;
@@ -47,7 +48,7 @@
   function tile(item, act, sub) {
     const img = safeImg(item.photo);
     return `<button type="button" class="tile" data-act="${act}" data-id="${esc(item.id)}">
-      <span class="ph">${img ? `<img src="${img}" alt="">` : dot(R.COLORS[item.color]?.[1])}</span>
+      <span class="ph">${img ? `<img${raw(img)} src="${img}" alt="">` : dot(R.COLORS[item.color]?.[1])}</span>
       <span>${esc(item.name || R.CATS[item.cat])}</span>${sub ?? restInfo(item)}</button>`;
   }
 
@@ -103,7 +104,7 @@
     const items = o.ids.map(byId).filter(Boolean);
     const onePiece = items.some(i => i.onePiece);
     const slots = Object.keys(R.CATS).filter(c => !(c === 'top' && onePiece && !items.some(i => i.cat === 'top')));
-    h += `<h2 class="tag">${o.look?.startsWith('s') ? 'Bộ bạn đã lưu' : o.look ? 'Bộ phối sẵn' : o.newId ? 'Phối thử món mới' : 'Bộ app tự ghép'} (chạm vào món để đổi)</h2>`;
+    h += `<h2 class="tag">${o.look?.startsWith('s') ? 'Bộ bạn đã lưu' : o.look ? 'Bộ phối sẵn' : o.newId ? 'Phối thử món mới' : 'Bộ app tự ghép'}<small>Chạm vào món để đổi</small></h2>`;
     if (o.newId && byId(o.newId)) h += `<p class="note">Quanh món: ${esc(byId(o.newId).name || R.CATS[byId(o.newId).cat])}. Ưng thì bấm Lưu bộ.</p>`;
     if (o.missing.length) h += `<p class="warn">Không còn món hợp lệ: ${o.missing.map(c => R.CATS[c].toLowerCase()).join(', ')}. Chạm ô trống để tự chọn, kể cả đồ đang nghỉ.</p>`;
     if (state.must && items.some(i => i.id === state.must)) h += `<p class="note">Đang phối quanh: ${esc(byId(state.must).name || R.CATS[byId(state.must).cat])}</p>`;
@@ -115,7 +116,7 @@
       <button data-act="again" aria-label="Đổi bộ khác">${icon('refresh')}</button>
       <button class="primary" data-act="wear">Mặc bộ này</button></div>
       <button class="quiet" data-act="wear-yesterday">Hôm qua tui mặc bộ này</button>`;
-    h += `<div class="chips swap">${slots.map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">${items.some(i => i.cat === cat) ? 'Đổi' : '+'} ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
+    h += `<div class="chips swap">${slots.filter(cat => !items.some(i => i.cat === cat)).map(cat => `<button type="button" class="chip" data-act="pick" data-v="${cat}">+ ${R.CATS[cat].toLowerCase()}</button>`).join('')}</div>`;
     const notes = o.note ? [o.note] : R.styleNotes(items, state.ctx);
     if (notes.length) h += `<h2>Mặc sao cho đẹp</h2>${notes.map(n => `<div class="line">${esc(n)}</div>`).join('')}`;
     h += `<h2>Make up đi kèm</h2>`;
@@ -133,7 +134,7 @@
       const second = seen[it.cat]; seen[it.cat] = true;
       const slot = !second ? it.cat : it.cat === 'top' ? 'over' : it.cat + '2';
       const img = safeImg(it.photo), name = esc(it.name || R.CATS[it.cat]);
-      return `<button type="button" class="piece p-${slot}" data-act="swap" data-id="${esc(it.id)}" aria-label="Đổi ${name}">
+      return `<button type="button" class="piece p-${slot}${raw(img) ? ' raw' : ''}" data-act="swap" data-id="${esc(it.id)}" aria-label="Đổi ${name}">
         ${img ? `<img src="${img}" alt="">` : `${dot(R.COLORS[it.color]?.[1])}<small>${name}</small>`}</button>`;
     }).join('')}</div>`;
   }
@@ -154,7 +155,7 @@
     const list = data.items.filter(i => state.filter === 'all' || i.cat === state.filter);
     return `${header(data.items.length + ' món', 'Tủ đồ')}
       ${circles({ all: 'Tất cả', ...R.CATS, forgotten: 'Bị quên' }, state.filter, 'filter')}
-      <div class="row"><button class="primary" data-act="add-item">Thêm món</button></div>
+      <button class="fab" data-act="add-item" aria-label="Thêm món"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       ${state.filter === 'forgotten' ? viewForgotten() : `<div class="grid three">${list.map(i => tile(i, 'edit-item')).join('')}</div>
       ${list.length ? '' : '<p class="note">Chưa có món nào ở đây.</p>'}`}`;
   }
@@ -173,7 +174,7 @@
     const names = ids => ids.map(byId).filter(Boolean).map(i => esc(i.name || R.CATS[i.cat])).join(', ') || 'Các món đã bị xoá';
     const log = [...data.log].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14);
     const cover = ids => ids.map(byId).filter(i => i && ['top', 'bottom', 'coat', 'shoes'].includes(i.cat)).slice(0, 4)
-      .map(i => safeImg(i.photo) ? `<img src="${safeImg(i.photo)}" alt="${esc(i.name)}">` : dot(R.COLORS[i.color]?.[1])).join('');
+      .map(i => safeImg(i.photo) ? `<img${raw(i.photo)} src="${safeImg(i.photo)}" alt="${esc(i.name)}">` : dot(R.COLORS[i.color]?.[1])).join('');
     return `${header('Lookbook của bạn', 'Đã lưu')}
       ${data.saved.length ? `<div class="looks">${data.saved.map(s => `<div><button type="button" class="cover" data-act="use-saved" data-id="${esc(s.id)}" aria-label="Xem ${names(s.itemIds)}">${cover(s.itemIds)}</button>
         <div class="cap"><span>${esc(SHORT_OCC[okCtx(s.ctx || {}).occasion] || '')}</span><button class="danger" data-act="del-saved" data-id="${esc(s.id)}">Xoá</button></div></div>`).join('')}</div>` : '<p class="note">Chưa lưu bộ nào. Ở màn Hôm nay, bấm hình dấu trang để lưu.</p>'}
@@ -185,6 +186,9 @@
       <input type="file" id="restore" accept="application/json,.json" hidden>
       <div class="row"><button data-act="merge">Nhập thêm đồ</button></div>
       <p class="note">Chỉ cộng món mới từ file, không xoá hay ghi đè món đang có.</p>
+      <div class="row"><button data-act="photos">Chỉ thay ảnh</button></div>
+      <p class="note">Thay ảnh đồ bằng file ảnh đã tách nền. Nhãn, bộ đã lưu và lịch mặc giữ nguyên.</p>
+      <input type="file" id="photos" accept="application/json,.json" hidden>
       <input type="file" id="merge" accept="application/json,.json" hidden></details>`;
   }
 
@@ -263,12 +267,31 @@
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
     return c;
   }
+  // Ảnh món đồ: ảnh đã tách nền thì giữ trong suốt và cắt sát, ảnh thường thì lưu JPEG.
+  function itemPhoto(img) {
+    const k = Math.min(1, 700 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1, clear = 0;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3] < 20) { clear++; continue; }
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0 || clear < c.width * c.height * 0.02) { const j = toCanvas(img, 700); return { canvas: j, url: j.toDataURL('image/jpeg', 0.82) }; }
+    const cut = document.createElement('canvas'), w = x1 - x0 + 1, h = y1 - y0 + 1, z = Math.min(1, 600 / Math.max(w, h));
+    cut.width = Math.round(w * z); cut.height = Math.round(h * z);
+    cut.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, cut.width, cut.height);
+    // Máy không ghi được WebP thì trình duyệt tự trả về PNG, vẫn trong suốt.
+    return { canvas: cut, url: cut.toDataURL('image/webp', 0.85) };
+  }
   function average(canvas, x, y, r) {
     const x0 = Math.max(0, Math.round(x - r)), y0 = Math.max(0, Math.round(y - r));
     const d = canvas.getContext('2d').getImageData(x0, y0, Math.min(canvas.width - x0, r * 2 + 1), Math.min(canvas.height - y0, r * 2 + 1)).data;
     const sum = [0, 0, 0];
-    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) sum[j] += d[i + j];
-    return '#' + sum.map(v => Math.round(v / (d.length / 4)).toString(16).padStart(2, '0')).join('');
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 127) { n++; for (let j = 0; j < 3; j++) sum[j] += d[i + j]; }
+    return '#' + sum.map(v => Math.round(v / (n || 1)).toString(16).padStart(2, '0')).join('');
   }
   function nearestColor(hex) {
     const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -299,12 +322,13 @@
       ${d.cat === 'top' || (d.cat === 'bottom' && d.onePiece) ? `<h2>Hai dây</h2>${chips({ no: 'Không', yes: 'Có, cần áo khoác' }, R.isStraps(d) ? 'yes' : 'no', 'f-straps')}` : ''}
       ${d.cat === 'shoes' ? `<h2>Mang vớ</h2>${chips({ no: 'Không cần', yes: 'Cần vớ' }, d.needsSocks ? 'yes' : 'no', 'f-socks')}` : ''}
       <h2>Màu chính</h2>${chips(Object.fromEntries(Object.entries(R.COLORS).map(([k, v]) => [k, v[0]])), d.color, 'f-color', k => dot(R.COLORS[k][1]))}
-      <h2>Tông</h2>${chips({ no: 'Thường', yes: 'Pastel' }, d.pastel ? 'yes' : 'no', 'f-pastel')}
-      ${['top', 'bottom', 'coat'].includes(d.cat) ? `<h2>Phom</h2>${chips({ fitted: 'Ôm gọn', regular: 'Vừa', loose: 'Rộng' }, R.fitOf(d), 'f-fit')}
-      <h2>Chất vải</h2>${chips({ flowy: 'Rủ', soft: 'Thường', stiff: 'Đứng form' }, R.drapeOf(d), 'f-drape')}
-      <h2>Hoạ tiết</h2>${chips({ no: 'Trơn', yes: 'Có in, hoa, kẻ' }, R.isPatterned(d) ? 'yes' : 'no', 'f-pattern')}` : ''}
       <h2>Độ trang trọng</h2>${chips({ 1: 'Thoải mái', 2: 'Lịch sự', 3: 'Sang' }, String(d.formality), 'f-formality')}
       <h2>Hợp dịp (bỏ trống = dịp nào cũng được)</h2>${chips(R.OCCASIONS, d.occasions, 'f-occ')}
+      <button type="button" class="more" data-act="f-more" aria-expanded="${!!d.more}">Chi tiết thêm${['top', 'bottom', 'coat'].includes(d.cat) ? ': phom, chất vải, hoạ tiết' : ''}<span>${d.more ? '−' : '+'}</span></button>
+      ${d.more ? `<h2>Tông</h2>${chips({ no: 'Thường', yes: 'Pastel' }, d.pastel ? 'yes' : 'no', 'f-pastel')}
+      ${['top', 'bottom', 'coat'].includes(d.cat) ? `<h2>Phom</h2>${chips({ fitted: 'Ôm gọn', regular: 'Vừa', loose: 'Rộng' }, R.fitOf(d), 'f-fit')}
+      <h2>Chất vải</h2>${chips({ flowy: 'Rủ', soft: 'Thường', stiff: 'Đứng form' }, R.drapeOf(d), 'f-drape')}
+      <h2>Hoạ tiết</h2>${chips({ no: 'Trơn', yes: 'Có in, hoa, kẻ' }, R.isPatterned(d) ? 'yes' : 'no', 'f-pattern')}` : ''}` : ''}
       <h2>Tên gọi (không bắt buộc)</h2><input type="text" id="name" maxlength="60" value="${esc(d.name)}" placeholder="Ví dụ: sơ mi trắng tay dài">
       <div class="row"><button class="primary" data-act="f-save">Lưu vào tủ</button></div>
       ${d.isNew ? '' : `<div class="row"><button data-act="build">Phối với món này</button></div><div class="row"><button data-act="f-worn">Hôm nay đã mặc</button><button data-act="f-worn" data-v="-1">Hôm qua đã mặc</button></div><div class="row"><button class="danger" data-act="f-del">Xoá món</button></div>`}`);
@@ -360,7 +384,13 @@
     if (!ok) throw new Error('File không đúng định dạng');
     return j;
   }
-  let pendingRestore;
+  let pendingRestore, pendingPhotos;
+  // Dấu nhận ra ảnh gốc, để không đè lên ảnh người dùng đã tự thay.
+  const photoMark = p => p ? p.length + ':' + p.slice(-24) : '';
+  async function putPhotos(list) {
+    const next = data.items.map(i => { const p = list.find(x => x.id === i.id); return p ? { ...i, photo: p.photo } : i; });
+    await DB.replaceAll({ ...data, items: next }); data.items = next;
+  }
 
   // ---------- Sự kiện ----------
   document.addEventListener('click', async ev => {
@@ -408,12 +438,13 @@
         case 'f-pattern': draft.pattern = v === 'yes'; drawItemForm(); break;
         case 'f-straps': draft.straps = v === 'yes'; drawItemForm(); break;
         case 'f-socks': draft.needsSocks = v === 'yes'; drawItemForm(); break;
+        case 'f-more': draft.more = !draft.more; drawItemForm(); break;
         case 'f-color': draft.color = v; drawItemForm(); break;
         case 'f-pastel': draft.pastel = v === 'yes'; drawItemForm(); break;
         case 'f-formality': draft.formality = Number(v); drawItemForm(); break;
         case 'f-occ': draft.occasions = draft.occasions.includes(v) ? draft.occasions.filter(x => x !== v) : [...draft.occasions, v]; drawItemForm(); break;
         case 'f-save': {
-          const { isNew, ...item } = draft;
+          const { isNew, more, ...item } = draft;
           item.onePiece = item.cat === 'bottom' && !!item.onePiece;
           item.needsSocks = item.cat === 'shoes' && !!item.needsSocks;
           await DB.put('items', item);
@@ -461,6 +492,8 @@
         case 'backup-later': localStorage.setItem('backupLater', dayOff(3)); render(); break;
         case 'import': $('#restore').click(); break;
         case 'merge': $('#merge').click(); break;
+        case 'photos': $('#photos').click(); break;
+        case 'photos-rest': await putPhotos(pendingPhotos); sheet.close(); render(); toast(`Đã thay thêm ${pendingPhotos.length} ảnh`); break;
         case 'do-restore':
           await DB.replaceAll(pendingRestore); DB.STORES.forEach(s => data[s] = pendingRestore[s]);
           if (pendingRestore.rejected) localStorage.setItem('rejected', JSON.stringify(pendingRestore.rejected));
@@ -482,8 +515,8 @@
     if (!file) return;
     try {
       if (t.id === 'photo') {
-        const c = toCanvas(await loadImage(file), 700);
-        draft.photo = c.toDataURL('image/jpeg', 0.82);
+        const { canvas: c, url } = itemPhoto(await loadImage(file));
+        draft.photo = url;
         if (draft.isNew) draft.color = nearestColor(average(c, c.width / 2, c.height / 2, Math.round(Math.min(c.width, c.height) / 10)));
         drawItemForm();
         if (draft.isNew) toast('Màu tui đoán từ giữa ảnh, sai thì chọn lại');
@@ -506,6 +539,17 @@
         }
         await DB.replaceAll(merged); DB.STORES.forEach(s => data[s] = merged[s]);
         render(); toast(`Đã thêm ${added.items} món đồ, ${added.cosmetics} mỹ phẩm`);
+      } else if (t.id === 'photos') {
+        const j = JSON.parse(await file.text());
+        if (!j || j.app !== 'tu-do-anh' || !Array.isArray(j.photos) || !j.photos.every(p => p && typeof p.id === 'string' && safeImg(p.photo))) throw new Error('Đây không phải file ảnh tách nền');
+        const todo = j.photos.filter(p => byId(p.id) && byId(p.id).photo !== p.photo);
+        const same = todo.filter(p => photoMark(byId(p.id).photo) === p.from);
+        pendingPhotos = todo.filter(p => !same.includes(p));
+        if (same.length) await putPhotos(same);
+        render(); toast(todo.length ? `Đã thay ${same.length} ảnh` : 'Ảnh đã mới sẵn rồi');
+        if (pendingPhotos.length) openSheet('Còn vài ảnh', `<p>${pendingPhotos.length} món đang có ảnh khác bản gốc, có thể bạn đã tự thay. Thay luôn bằng ảnh tách nền?</p>
+          <div class="grid three">${pendingPhotos.map(p => tile(byId(p.id), 'none')).join('')}</div>
+          <div class="row"><button data-act="close">Giữ ảnh của tui</button><button class="primary" data-act="photos-rest">Thay luôn</button></div>`);
       } else if (t.id === 'restore') {
         pendingRestore = parseBackup(await file.text());
         openSheet('Khôi phục', `<p>File có ${pendingRestore.items.length} món đồ và ${pendingRestore.cosmetics.length} mỹ phẩm.</p>
