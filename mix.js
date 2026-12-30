@@ -38,7 +38,7 @@
   ];
 
   const MOOE = 'l-mooekiss-s05', BUR = 'l-burberry-105', DIOR = 'l-dior-720', YSL = 'l-ysl-104', AFT = 'l-nars-afterglow', ROM = 'l-romand-blur-fudge',
-    LUCKY = 'l-nars-136', MAC = 'l-mac-683', LAN = 'l-lancome-37', DGR = 'l-dg-do', DGB = 'l-dg-bong';
+    LUCKY = 'l-nars-136', MAC = 'l-mac-683', LAN = 'l-lancome-37', DGR = 'l-dg-do', DGB = 'l-dg-bong', VANG = 'l-whoo-wine-red', W18 = 'l-whoo-18';
   const FULL = 'Cả môi, tán mềm viền bằng ngón tay', THIN = 'Cả môi, một lớp thật mỏng', INNER = 'Lòng môi, tán dần ra ngoài', MID = 'Giữa môi dưới, một chấm nhỏ', OVER = 'Cả môi, chấm chứ đừng miết';
   const LIP = [
     ['lx1', 'Mocha môi bóng', 'warm', 2, ['work', 'cafe', 'date'], [[MAC, FULL, 'Màu nền hồng nâu dịu'], [AFT, MID, 'Cho môi bóng và đầy hơn']]],
@@ -57,6 +57,12 @@
     ['lx14', 'San hô mọng', 'warm', 2, ['party', 'date', 'cafe', 'travel'], [[YSL, INNER + ', tán mỏng', 'Đỏ cam tươi, mặt sáng lên'], [MOOE, INNER, 'Thêm lớp đỏ trong và bóng'], [DGB, MID, 'Bắt sáng, môi trông đầy hơn']]],
     ['lx15', 'Đào hồng ba lớp', 'warm', 2, ['party', 'date', 'cafe', 'travel'], [[ROM, THIN, 'Nền hồng mềm viền'], [YSL, INNER + ', chấm rất ít', 'Điểm đỏ cam cho môi tươi'], [AFT, MID, 'Bóng nhẹ, làm dịu cả hai màu']]],
     ['lx16', 'Thạch dâu', 'cool', 1, ['cafe', 'date', 'party', 'travel'], [[ROM, THIN, 'Nền hồng dâu mềm viền'], [LAN, OVER, 'Phủ hồng trong, môi mọng'], [DGB, MID, 'Bắt sáng, môi trông đầy hơn']]],
+    ['lx17', 'Hồng đất ửng vang', 'cool', 1, ['work', 'cafe', 'date'], [[W18, THIN, 'Màu nền hồng đất'], [VANG, INNER + ', chấm rất ít', 'Ửng đỏ ở lòng môi, có dưỡng nên đỡ khô']]],
+    ['lx18', 'Vang trong mọng', 'cool', 2, ['party', 'date', 'cafe', 'travel'], [[ROM, THIN, 'Nền hồng tươi, giữ cho màu vang không bị già'], [VANG, INNER, 'Đỏ vang tan dần từ lòng môi'], [DGB, MID, 'Bắt sáng, môi trông đầy hơn']]],
+    ['lx19', 'Hồng đất phủ bóng', 'warm', 1, ['work', 'cafe', 'travel'], [[W18, THIN, 'Màu nền hồng đất'], [AFT, OVER, 'Nude bóng, màu nhẹ và ấm lại']]],
+    ['lx20', 'Hồng đất lòng san hô', 'warm', 2, ['cafe', 'date', 'travel', 'party'], [[W18, THIN, 'Màu nền hồng đất'], [YSL, INNER + ', chấm rất ít', 'Điểm đỏ cam cho môi tươi'], [AFT, MID, 'Bóng nhẹ, nối các màu lại']]],
+    ['ls11', 'Một màu đỏ vang có dưỡng', 'cool', 2, ['party', 'date', 'cafe'], [[VANG, FULL + ', một lớp mỏng', 'Đỏ vang trong, đánh mỏng thì không bị già']]],
+    ['ls12', 'Một màu hồng đất mềm', 'cool', 1, ['work', 'cafe', 'travel'], [[W18, FULL, 'Dễ đi với đồ công sở, cây nhỏ gọn mang theo được']]],
     ['ls1', 'Một màu dưa hấu lạnh', 'cool', 2, ['party', 'cafe', 'date', 'travel', 'beach'], [[MOOE, FULL, 'Đỏ bóng, trông tươi']]],
     ['ls2', 'Một màu đỏ hồng', 'cool', 3, ['party', 'date'], [[BUR, FULL, 'Đỏ hồng có dưỡng, dễ đánh']]],
     ['ls3', 'Một màu hồng đất', 'cool', 2, ['work', 'cafe', 'travel'], [[DIOR, FULL, 'Dễ đi với đồ công sở']]],
