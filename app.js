@@ -123,7 +123,7 @@
       <h2>Thời tiết</h2>${chips(TRIP_PLACES, f.place, 't-place')}
       <div class="row"><button class="primary" data-act="t-plan">${t ? 'Soạn lại từ đầu' : 'Soạn đồ cho tui'}</button></div>`;
     let h = `<button class="back" data-act="t-back">‹ Hôm nay</button>` + header(t ? `${shortDate(t.start)} tới ${shortDate(tripEnd(t))}, ${t.days.length} ngày` : 'Đi chơi dài ngày', 'Soạn vali');
-    if (!t) return h + form + '<p class="note">Ưu tiên đồ chưa mặc hoặc ít mặc. Quần, váy, áo khoác có thể mặc lại một lần, cả chuyến tối đa 2 đôi giày và 2 túi.</p>';
+    if (!t) return h + form + '<p class="note">Ưu tiên đồ chưa mặc hoặc ít mặc. Quần, váy, áo khoác có thể mặc lại một lần, cả chuyến chỉ mang 1 đôi giày và 1 túi.</p>';
     const now = today();
     h += `<h2>Lịch mặc</h2><div class="days">${t.days.map((d, n) => {
       const its = d.ids.map(byId).filter(Boolean), date = T.dateAdd(t.start, n);

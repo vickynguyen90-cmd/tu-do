@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const R = typeof require === 'function' ? require('./rules.js') : root.Rules;
-  const MAX_DAYS = 14, MAX_SHOES = 2, MAX_BAGS = 2, MAX_ACC = 2;
+  const MAX_DAYS = 14, MAX_SHOES = 1, MAX_BAGS = 1, MAX_ACC = 2;
   const CLOTHES = ['top', 'bottom', 'coat'];
   const WARM = /hoodie|tay dài/i;
   const dateAdd = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
