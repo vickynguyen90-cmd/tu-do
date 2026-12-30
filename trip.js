@@ -33,7 +33,7 @@
         if (!c.some(i => i.cat === 'bottom') || !c.some(i => i.cat === 'top' || i.onePiece)) continue;
         if (trip.place === 'hot' && c.some(i => free(i) && WARM.test(name(i)))) continue;
         if (trip.place === 'hot' && type !== 'beach' && !c.some(R.isStraps)) c = c.filter(i => i.cat !== 'coat' || !free(i));
-        if (trip.place === 'cold' && !c.some(i => i.cat === 'coat' || WARM.test(name(i)))) continue;
+        if (trip.place === 'cold' && !c.some(i => (i.cat === 'coat' && !R.isThin(i)) || WARM.test(name(i)))) continue;
         out[type].push({ id: l.id, note: l.note || '', c, shoes: its.find(i => i.cat === 'shoes'), bag: its.find(i => i.cat === 'bag'),
           acc: its.filter(i => i.cat === 'acc'), base: (own ? 2 : 0.5) - (c.some(R.isBlazer) ? 1.5 : 0) });
       }

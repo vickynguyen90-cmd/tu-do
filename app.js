@@ -875,6 +875,9 @@
 
   (async function start() {
     for (const s of DB.STORES) data[s] = await DB.all(s);
+    // Ai đã nhập bản đầu của áo này thì đổi nhãn: áo rất rộng, mặc như áo khoác.
+    const shirt = data.items.find(i => i.id === 'f-so-mi-soc-xanh' && i.cat === 'top' && i.name === 'Sơ mi sọc xanh nhạt');
+    if (shirt) { Object.assign(shirt, { cat: 'coat', name: 'Sơ mi sọc xanh oversize', fit: 'loose', formality: 1 }); await DB.put('items', shirt); }
     state.trip = readTrip(); recallWant(); recallOutfit(); render();
     navigator.storage?.persist?.();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

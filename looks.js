@@ -149,6 +149,26 @@
     {"id":"p145","occ":["party","date"],"ids":["f-20261229153640","f-20261229144342","f-20261229141903","f-20261229151135"],"note":"Blazer khoác mở để tạo eo"},
     {"id":"p146","occ":["party","work"],"ids":["f-20261229140229","f-20261229152801","f-20261229141903","f-tui-tram-den-xich"],"note":"Sơ vin gọn, mở 2 nút, xắn tay"},
     {"id":"p147","occ":["party","work"],"ids":["f-20261229140239","f-20261229143823","f-20261229142323","f-tui-tram-den-xich","f-20261229140304"],"note":"Sơ vin gọn, xắn tay, mở 2 nút"},
+    {"id":"p148","occ":["work","cafe"],"ids":["f-20261229145035","f-20261229152801","f-so-mi-soc-xanh","f-20261229141903","f-20261229151135"],"note":"Bên trong đen liền một dải, sơ mi mở hết nút, xắn tay","keepCoat":true},
+    {"id":"p149","occ":["work"],"ids":["f-20261229145031","f-20261229152801","f-so-mi-soc-xanh","f-20261229141903","f-tui-tram-den-xich"],"note":"Bỏ áo trong váy, sơ mi mở hết nút, xắn tay"},
+    {"id":"p150","occ":["cafe"],"ids":["f-20261229145031","f-20261229142818","f-so-mi-soc-xanh","f-20261229144513","f-tui-kep-nach-caro-be"],"note":"Bỏ áo trong quần, sơ mi khoác mở dài qua hông"},
+    {"id":"p151","occ":["cafe"],"ids":["f-20261229145031","f-20261229140820","f-so-mi-soc-xanh","f-20261229141835","f-tui-kep-nach-caro-be","f-20261229150808"],"note":"Bỏ áo trong váy, sơ mi mở hết nút, vớ để thật thấp"},
+    {"id":"p152","occ":["cafe","date"],"ids":["f-20261229145035","f-20261229144635","f-so-mi-soc-xanh","f-20261229143231","f-tui-tram-den-xich","f-20261229150808"],"note":"Bên trong đen liền một dải, sơ mi mở hết nút, xắn tay","keepCoat":true},
+    {"id":"p153","occ":["cafe"],"ids":["f-20261229150447","f-20261229143847","f-so-mi-soc-xanh","f-20261229140708","f-tui-bao-tu-den"],"note":"Bỏ áo trong quần, sơ mi khoác mở, xắn tay"},
+    {"id":"p154","occ":["work","cafe"],"ids":["f-20261229145031","f-quan-tay-xanh-reu","f-so-mi-soc-xanh","f-20261229141903","f-20261229151135"],"note":"Bỏ áo trong quần, vạt sơ mi che ngang hông"},
+    {"id":"p155","occ":["work"],"ids":["f-20261229140239","f-20261229145357","f-gile-xam","f-20261229142323","f-tui-tram-den-xich"],"note":"Sơ vin gọn, cài nút gile như một bộ vest"},
+    {"id":"p156","occ":["cafe","date"],"ids":["f-20261229140229","f-20261229144626","f-gile-xam","f-20261229143231","f-tui-deo-cheo-xam","f-20261229150808"],"note":"Sơ vin gọn, gile cài nút, túi đeo cao ngang eo"},
+    {"id":"p157","occ":["cafe"],"ids":["f-20261229152450","f-20261229140004","f-gile-xam","f-20261229143231","f-tui-deo-cheo-xam","f-20261229150808"],"note":"Bỏ áo trong quần, gile để mở"},
+    {"id":"p158","occ":["cafe","date"],"ids":["f-20261229150412","f-20261229140028","f-gile-xam","f-20261229142323","f-tui-tram-den-xich"],"note":"Bỏ áo trong quần, gile để mở"},
+    {"id":"p159","occ":["date","party"],"ids":["f-dam-den-no","f-20261229141903","f-20261229151135"],"note":"Để đầm xoè tự nhiên, thêm hoa tai nhỏ"},
+    {"id":"p160","occ":["party","date"],"ids":["f-dam-den-no","f-20261229142323","f-20261229152848"],"note":"Túi mint làm điểm nhấn, tóc buộc cao"},
+    {"id":"p161","occ":["cafe","travel"],"ids":["f-dam-den-no","f-20261229150617","f-20261229141835","f-tui-kep-nach-caro-be","f-20261229150808"],"note":"Áo jean khoác mở, xắn tay"},
+    {"id":"p162","occ":["cafe","travel"],"ids":["f-dam-den-no","f-20261229143231","f-tote-bo-gau","f-20261229150808"],"note":"Giày trắng ăn với nơ, túi đeo vai"},
+    {"id":"p163","occ":["cafe","date"],"ids":["f-dam-den-no","f-20261229143236","f-tui-deo-cheo-xam","f-20261229150808"],"note":"Giày hồng ăn với viền túi, túi đeo cao ngang eo"},
+    {"id":"p164","occ":["cafe","travel"],"ids":["f-20261229135920","f-20261229140028","f-20261229143231","f-tote-bo-gau","f-20261229150808"],"note":"Bỏ áo trong quần, áo xanh ăn với hình bơ"},
+    {"id":"p165","occ":["cafe","travel"],"ids":["f-20261229135928","f-20261229135756","f-20261229141835","f-tote-bo-gau","f-20261229150808"],"note":"Bỏ áo trong váy, áo nâu ăn với gấu bông"},
+    {"id":"p166","occ":["beach","travel"],"ids":["f-20261229145031","f-20261229142818","f-20261229144513","f-tote-bo-gau","f-20261229140753"],"note":"Sơ vin gọn cho cạp nằm cao"},
+    {"id":"p167","occ":["cafe","travel"],"ids":["f-20261229145031","f-20261229144849","f-20261229144513","f-tote-bo-gau"],"note":"Bỏ áo trong quần, quần xanh ăn với hình bơ"},
   ];
 
   // Smart casual: bỏ đồ quá xuề xoà. Trời nóng: bỏ áo dày, áo tay dài.
@@ -193,7 +213,7 @@
       const fresh = its.reduce((a, i) => { const d = R.idleDays(i, worn, today); return a + (d === null ? 1 : Math.min(d, R.FORGOTTEN_DAYS) / R.FORGOTTEN_DAYS); }, 0) / its.length;
       list.push({ look, key: look.id + (lack.length ? '~' : ''), swapped: lack.length > 0, items: its, weight: Math.exp(3 * fresh) * cosy });
     }
-    if (ctx.place === 'cold') { const warm = list.filter(c => c.items.some(i => i.cat === 'coat')); if (!warm.length) return null; list.splice(0, list.length, ...warm); }
+    if (ctx.place === 'cold') { const warm = list.filter(c => c.items.some(i => i.cat === 'coat' && !R.isThin(i))); if (!warm.length) return null; list.splice(0, list.length, ...warm); }
     if (!list.length) return null;
     let pool = list.filter(c => !seen.has(c.key));
     if (!pool.length) {

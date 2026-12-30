@@ -58,7 +58,7 @@
   // Đồ đã nhập chưa gắn "Đi biển", nên lấy đồ du lịch rồi bỏ những món không hợp ra biển.
   const NOT_BEACH = /^jean|hoodie|tay dài|khoác|blazer|túi hộp|tote|chạy bộ|cao gót|hở gót/i;
   // Đi du lịch, đi biển thì không mặc sơ mi, trừ khi tự chọn.
-  const tripShirt = (i, occasion) => i.cat === 'top' && ['travel', 'beach'].includes(occasion) && /sơ mi/i.test(i.name || '');
+  const tripShirt = (i, occasion) => ['top', 'coat'].includes(i.cat) && ['travel', 'beach'].includes(occasion) && /sơ mi/i.test(i.name || '');
   function fitsOccasion(i, occasion) {
     const occ = i.occasions || [];
     if (tripShirt(i, occasion)) return false;
@@ -96,7 +96,8 @@
     // Quai cổ chân cắt ngang chân, đi với đồ ngắn hay váy bút chì thì né.
     if ((isShortBottom(b) || named(b, /bút chì/i)) && items.some(i => i.cat === 'shoes' && named(i, /sandal cao gót/i))) s -= 3;
     if (t && isShortBottom(b) && named(t, /hoodie/i)) s -= 3;
-    if (named(b, /short kaki|quần tây xanh rêu/i) && !(coat && isBlazer(coat))) s -= 3;
+    if (named(b, /short kaki|quần tây xanh rêu/i) && !(coat && (isBlazer(coat) || isOver(coat)))) s -= 3;
+    if (coat && isOver(coat) && isWide(b)) s -= 12;
     if (t && named(b, /hoa nhí/i) && isDark(t)) s -= 3;
     return s;
   }
@@ -120,7 +121,9 @@
     }
     if (over) notes.push('Mặc hai lớp áo: để lớp trong lộ ra ở cổ hoặc gấu.');
     if (belt && !bottom?.onePiece) notes.push('Đeo thắt lưng lộ ra để chia eo, chân trông dài hơn.');
-    if (coat) notes.push(named(coat, /blazer/i) ? (targetLevel(ctx) >= 3 ? 'Blazer khoác hờ trên vai cho sang.' : 'Đẩy tay blazer lên, để mở không cài.')
+    if (coat && isOver(coat)) notes.push('Sơ mi mở hết nút, xắn tay, áo trong bỏ gọn vào cạp.');
+    else if (coat && isVest(coat)) notes.push('Gile để mở cho thoải mái, hoặc cài hết nút khi muốn chỉn chu.');
+    else if (coat) notes.push(named(coat, /blazer/i) ? (targetLevel(ctx) >= 3 ? 'Blazer khoác hờ trên vai cho sang.' : 'Đẩy tay blazer lên, để mở không cài.')
       : named(coat, /cardigan/i) ? 'Cài một nút giữa hoặc buộc hờ cardigan lên vai.' : 'Để khoác mở hoặc kéo khoá nửa, lộ lớp áo trong.');
     if (shoes && items.some(i => i.cat === 'socks')) notes.push(bottom && isShortBottom(bottom) ? 'Vớ để thật thấp hoặc mang vớ ẩn, chân nhìn liền và dài hơn.' : 'Kéo vớ lên cho lộ cổ vớ, lặp lại một màu trên người càng hay.');
     if (shoes && named(shoes, /cao gót|hở gót/i) && bottom && fitOf(bottom) === 'loose') notes.push('Ống hoặc tà dài vừa chạm mu giày.');
@@ -131,7 +134,8 @@
   function ruleWarnings(items, ctx) {
     const out = [];
     if (ctx.occasion === 'work' && items.some(isShorts)) out.push('Đi làm thì không mặc quần đùi.');
-    if (items.some(isStraps) && !items.some(i => i.cat === 'coat')) out.push('Áo hai dây phải có áo khoác.');
+    if (items.some(isStraps) && !items.some(i => i.cat === 'coat' && !isVest(i))) out.push('Áo hai dây phải có áo khoác.');
+    if (items.some(isOver) && items.some(isWide)) out.push('Sơ mi oversize đã rộng nên phần dưới cần gọn.');
     if (items.some(i => shoeBlocked(i, ctx.occasion))) out.push('Đôi giày này không hợp dịp đã chọn.');
     if (items.filter(isPatterned).length > 1) out.push('Đang có hơn một món hoạ tiết.');
     if (items.some(i => hatBlocked(i, ctx.occasion))) out.push('Đi làm thì không đội nón.');
@@ -172,6 +176,12 @@
   const allDark = items => { const c = items.filter(i => ['top', 'bottom', 'coat'].includes(i.cat)); return c.length > 1 && c.every(isDark); };
   // Áo có tay khoác thêm blazer thì nặng nề.
   const isSleeveless = i => isStraps(i) || /sát nách|ba lỗ|không tay|tank|áo ống/i.test(i.name || '');
+  // Gile không che vai, không giữ ấm: chỉ là lớp ngoài cho sơ mi, áo thun, không thay áo khoác được.
+  const isVest = i => i.cat === 'coat' && /gile|ghi lê/i.test(i.name || '');
+  // Sơ mi oversize mặc mở như áo khoác: phần dưới phải gọn, và quá mỏng để giữ ấm.
+  const isOver = i => i.cat === 'coat' && /sơ mi/i.test(i.name || '');
+  const isThin = i => isVest(i) || isOver(i);
+  const isWide = i => i.cat === 'bottom' && (!!i.onePiece || i.fit === 'loose' || /ống rộng|quần tây xám|túi hộp|dài|tầng|voan|rách/i.test(i.name || ''));
   const isBlazer = i => i.cat === 'coat' && /blazer/i.test(i.name || '');
 
   function itemScore(item, ctx) {
@@ -225,7 +235,7 @@
     };
 
     // Đi làm không quần đùi; không có áo khoác nào mặc được thì không gợi ý hai dây.
-    const hasCoat = of('coat').length > 0;
+    const hasCoat = of('coat').some(i => !isVest(i));
     const bottoms = of('bottom').filter(b => isMust(b) || (!(ctx.occasion === 'work' && isShorts(b)) && (hasCoat || !isStraps(b))));
     const tops = of('top').filter(t => isMust(t) || hasCoat || !isStraps(t)), shoes = of('shoes').filter(s => isMust(s) || !shoeBlocked(s, ctx.occasion));
     const missing = [];
@@ -287,13 +297,13 @@
     const add = cat => {
       if (has(cat)) return;
       const low = cat === 'socks' && items.some(isShortBottom);
-      const i = best(cat, true, x => coatOk(x) && !(low && highSocks(x))) || (low ? best(cat, true) : null);
+      const i = best(cat, true, x => coatOk(x) && !isVest(x) && !(ctx.place === 'cold' && isThin(x)) && !(isOver(x) && items.some(isWide)) && !(low && highSocks(x))) || (low ? best(cat, true) : null);
       if (i) items.push(i);
       else if (!(cat === 'coat' && of('coat').some(isBlazer) && !blazerOk)) missing.push(cat);
     };
     const layering = ctx.style === 'layer';
     if (needsCoat(ctx) || items.some(isStraps)) add('coat');
-    else if (layering && ctx.place !== 'hot' && !has('coat')) { const c = best('coat', false, coatOk); if (c) items.push(c); }
+    else if (layering && ctx.place !== 'hot' && !has('coat')) { const c = best('coat', false, i => coatOk(i) && !(isOver(i) && items.some(isWide))); if (c) items.push(c); }
     if (ctx.occasion !== 'beach' && items.some(i => i.cat === 'shoes' && i.needsSocks)) add('socks');
     if (ctx.occasion !== 'home' && !has('bag')) { const bag = best('bag'); if (bag) items.push(bag); }
     const beltOk = i => !hatBlocked(i, ctx.occasion) && (accKind(i) !== 'belt' || !items.some(b => b.cat === 'bottom' && named(b, /túi hộp/i)));
@@ -366,6 +376,6 @@
     return { tone, level, picks: out };
   }
 
-  const api = { tripShirt, harmonious, shoeBlocked, fitsOccasion, shoeBlocked, colorCount, isBlazer, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
+  const api = { isVest, isOver, isThin, isWide, tripShirt, harmonious, shoeBlocked, fitsOccasion, shoeBlocked, colorCount, isBlazer, CATS, REST_CATS, REST_DAYS, COLORS, OCCASIONS, PLACES, DRESSCODES, COSMETICS, INTENSITY, lastWornMap, restLeft, suggest, suggestMakeup, shadeTone, outfitTone, colorScore, isShorts, isStraps, ruleWarnings, STYLES, FORGOTTEN_DAYS, idleDays, fitOf, drapeOf, isPatterned, styleNotes };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);
